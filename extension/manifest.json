@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Salon Ciné - Synchro",
-  "version": "1.1.0",
-  "description": "Synchronise Netflix, Disney+, Prime Video, Max, Crunchyroll et ADN avec ton salon Salon Ciné.",
+  "name": "vybe - Synchro",
+  "version": "1.2.0",
+  "description": "Synchronise Netflix, Disney+, Prime Video, Max, Crunchyroll et ADN avec ton salon vybe.",
   "permissions": [
     "storage"
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Salon Ciné"
+    "default_title": "vybe"
   },
   "content_scripts": [
     {

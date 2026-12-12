@@ -1,4 +1,4 @@
-// Relie l'extension au salon ouvert sur le site Salon Ciné (aucun réglage à faire).
+// Relie l'extension au salon ouvert sur le site vybe (aucun réglage à faire).
 document.documentElement.dataset.scExt = '1';
 let last = '';
 setInterval(() => {

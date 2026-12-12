@@ -1,4 +1,4 @@
-// Salon Ciné : synchronise la vidéo de cette page (Netflix, Disney+…) avec le salon.
+// vybe : synchronise la vidéo de cette page (Netflix, Disney+…) avec le salon.
 (() => {
   if (window.__scSync) return;
   window.__scSync = true;
@@ -88,7 +88,7 @@
       }
       if (m.startsWith('42')) { try { const [ev, data] = JSON.parse(m.slice(m.indexOf('['))); onEvent(ev, data); } catch {} }
     };
-    ws.onclose = () => { ws = null; connected = false; if (link) { setBadge('Salon Ciné : reconnexion…'); setTimeout(connect, 3000); } };
+    ws.onclose = () => { ws = null; connected = false; if (link) { setBadge('vybe : reconnexion…'); setTimeout(connect, 3000); } };
   }
   function disconnect() { if (ws) { ws.onclose = null; ws.close(); } ws = null; connected = false; }
 
@@ -96,10 +96,10 @@
     const t0 = Date.now();
     emit('time', 0, (srv) => { offset = srv - (t0 + Date.now()) / 2; });
     emit('player-join', { code: link.code, cid: link.cid }, (r) => {
-      if (!r || !r.ok) return setBadge('Salon Ciné : ' + (r ? r.error : 'erreur de connexion'), true);
+      if (!r || !r.ok) return setBadge('vybe : ' + (r ? r.error : 'erreur de connexion'), true);
       connected = true;
       state = r.playback;
-      setBadge('Salon Ciné : synchronisé avec le salon ' + link.code + ' ✓');
+      setBadge('vybe : synchronisé avec le salon ' + link.code + ' ✓');
       apply();
     });
   }
@@ -119,7 +119,7 @@
     applyingUntil = Date.now() + 1500;
     const t = expected(), go = state.playing && now() >= state.at - 300;
     if (Math.abs(video.currentTime - t) > 1.5) seek(t);
-    if (go && video.paused) video.play().catch(() => setBadge('Salon Ciné : appuie sur lecture pour suivre le salon'));
+    if (go && video.paused) video.play().catch(() => setBadge('vybe : appuie sur lecture pour suivre le salon'));
     if (!go && !video.paused) video.pause();
   }
   function report() {
@@ -133,7 +133,7 @@
     if (video === v) return;
     video = v;
     ['play', 'pause', 'seeked'].forEach((ev) => v.addEventListener(ev, report));
-    if (!link) setBadge('Salon Ciné : ouvre ton salon sur le site pour synchroniser', true);
+    if (!link) setBadge('vybe : ouvre ton salon sur le site pour synchroniser', true);
     connect();
     apply();
   }
@@ -142,15 +142,15 @@
     if (ev === 'playback') {
       state = { playing: d.playing, t: d.t, at: d.at };
       apply();
-      if (d.refused) setBadge("Salon Ciné : seul l'hôte contrôle la lecture");
-      else if (d.by) setBadge(`Salon Ciné : ${d.by} a mis ${d.playing ? 'lecture' : 'pause'}`);
+      if (d.refused) setBadge("vybe : seul l'hôte contrôle la lecture");
+      else if (d.by) setBadge(`vybe : ${d.by} a mis ${d.playing ? 'lecture' : 'pause'}`);
     } else if (ev === 'countdown') {
       state = { playing: true, t: d.t, at: d.startAt };
       if (video) { applyingUntil = Date.now() + 1e7; video.pause(); seek(d.t); }
       clearTimeout(cdTimer);
       const wait = Math.max(0, d.startAt - now());
-      setBadge(`Salon Ciné : départ dans ${Math.round(wait / 1000)} s…`);
-      cdTimer = setTimeout(() => { applyingUntil = 0; apply(); setBadge('Salon Ciné : c’est parti !'); }, wait + 100);
+      setBadge(`vybe : départ dans ${Math.round(wait / 1000)} s…`);
+      cdTimer = setTimeout(() => { applyingUntil = 0; apply(); setBadge('vybe : c’est parti !'); }, wait + 100);
     } else if (ev === 'current') {
       state = d.playback;
     }
