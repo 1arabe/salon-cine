@@ -15,6 +15,39 @@ const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 2e6 });
 app.use(express.static(path.join(__dirname, 'public')));
 
+// ---------- Extension à télécharger (zip créé au démarrage) ----------
+function crc32(buf) {
+  let crc = 0xffffffff;
+  for (const b of buf) { let c = (crc ^ b) & 0xff; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; crc = (crc >>> 8) ^ c; }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function makeZip(files) {
+  const parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = Buffer.from(f.name), crc = crc32(f.data), n = f.data.length;
+    const h = Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(0x21, 12);
+    h.writeUInt32LE(crc, 14); h.writeUInt32LE(n, 18); h.writeUInt32LE(n, 22); h.writeUInt16LE(name.length, 26);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(0x21, 14);
+    c.writeUInt32LE(crc, 16); c.writeUInt32LE(n, 20); c.writeUInt32LE(n, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(off, 42);
+    parts.push(h, name, f.data); central.push(c, name);
+    off += 30 + name.length + n;
+  }
+  const cd = Buffer.concat(central), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(files.length, 8); e.writeUInt16LE(files.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat([...parts, cd, e]);
+}
+let extZip = null;
+try {
+  const dir = path.join(__dirname, 'extension');
+  extZip = makeZip(fs.readdirSync(dir).sort().map((f) => ({ name: 'salon-cine-extension/' + f, data: fs.readFileSync(path.join(dir, f)) })));
+} catch (e) { console.log('Extension introuvable :', e.message); }
+app.get('/salon-cine-extension.zip', (req, res) => {
+  if (!extZip) return res.status(404).send('Extension indisponible');
+  res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="salon-cine-extension.zip"' }).send(extZip);
+});
+
 const rooms = new Map();
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => {
@@ -158,7 +191,7 @@ io.on('connection', (s) => {
     if (r.members.size >= MAX) return { error: `Salon complet : ${MAX} personnes maximum.` };
     room = r;
     s.join(r.code);
-    r.members.set(s.id, { id: s.id, cid: p.cid, name: p.name, color: p.color, ready: false, voice: false, muted: false });
+    r.members.set(s.id, { id: s.id, cid: p.cid, name: p.name, color: p.color, ready: false, voice: false, muted: false, ext: (r.players.get(p.cid) || 0) > 0 });
     if (!r.hostCid || !hostSid(r)) r.hostCid = p.cid;
     sendMembers(r);
     sysMsg(r, `${p.name} a rejoint le salon`);
@@ -177,7 +210,7 @@ io.on('connection', (s) => {
       code: newCode(), name: str(d.name, 40) || `Salon de ${p.name}`, isPublic: !!d.isPublic,
       password: str(d.password, 40), control: d.control === 'all' ? 'all' : 'host', hostCid: null,
       members: new Map(), current: null, queue: [], playback: { playing: false, t: 0, at: Date.now() },
-      chat: [], banned: new Set(), lastCd: 0,
+      chat: [], banned: new Set(), lastCd: 0, players: new Map(),
     };
     rooms.set(r.code, r);
     cb(enter(r, p));
@@ -354,9 +387,42 @@ io.on('connection', (s) => {
     io.to(d.to).emit('signal', { from: s.id, data: d.data });
   });
 
+  // ---------- Extension : le lecteur Netflix/Disney+ de quelqu'un ----------
+  let player = null; // { room, cid }
+  const markExt = (r, cid) => { const on = (r.players.get(cid) || 0) > 0; for (const x of r.members.values()) if (x.cid === cid) x.ext = on; sendMembers(r); };
+  s.on('player-join', (d, cb) => {
+    if (typeof cb !== 'function' || room || player) return;
+    const r = rooms.get(str(d && d.code, 10).toUpperCase());
+    const cid = str(d && d.cid, 40);
+    if (!r) return cb({ error: 'salon introuvable (il a peut-être fermé)' });
+    const m = [...r.members.values()].find((x) => x.cid === cid);
+    if (!m) return cb({ error: "ouvre d'abord le salon sur le site Salon Ciné" });
+    player = { room: r, cid };
+    s.join(r.code);
+    r.players.set(cid, (r.players.get(cid) || 0) + 1);
+    markExt(r, cid);
+    cb({ ok: true, name: m.name, playback: r.playback, now: Date.now() });
+  });
+  s.on('player-playback', (d) => {
+    if (!player || !d) return;
+    const r = player.room, m = [...r.members.values()].find((x) => x.cid === player.cid);
+    if (!m || !r.current) return;
+    if (!(m.cid === r.hostCid || r.control === 'all')) return s.emit('playback', { ...r.playback, now: Date.now(), refused: true });
+    const t = Number(d.t);
+    if (!Number.isFinite(t) || t < 0 || t > 1e6) return;
+    r.playback = { playing: !!d.playing, t, at: Date.now() };
+    s.to(r.code).emit('playback', { ...r.playback, by: m.name, now: Date.now() });
+  });
+
   s.on('leave', () => s.disconnect(true));
 
   s.on('disconnect', () => {
+    if (player) {
+      const r = player.room, n = (r.players.get(player.cid) || 1) - 1;
+      if (n > 0) r.players.set(player.cid, n); else r.players.delete(player.cid);
+      markExt(r, player.cid);
+      return;
+    }
     if (!room) return;
     const m = me();
     room.members.delete(s.id);
