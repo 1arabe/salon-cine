@@ -48,6 +48,51 @@ async function ytTitle(id) {
   } catch { return null; }
 }
 
+// Recherche YouTube par titre (sans clé API) : on lit la page de résultats
+const searchCache = new Map();
+function collectVideos(node, out) {
+  if (!node || typeof node !== 'object' || out.length >= 15) return;
+  if (Array.isArray(node)) { for (const x of node) collectVideos(x, out); return; }
+  const v = node.videoRenderer;
+  if (v && v.videoId && /^[\w-]{11}$/.test(v.videoId)) {
+    const txt = (o) => (o && (o.simpleText || (o.runs || []).map((r) => r.text).join(''))) || '';
+    if (!out.some((x) => x.id === v.videoId)) out.push({
+      id: v.videoId,
+      title: str(txt(v.title), 140),
+      channel: str(txt(v.ownerText || v.longBylineText), 60),
+      duration: str(txt(v.lengthText), 12),
+      views: str(txt(v.shortViewCountText || v.viewCountText), 30),
+    });
+    return;
+  }
+  for (const k in node) collectVideos(node[k], out);
+}
+async function ytSearch(q) {
+  const key = q.toLowerCase();
+  const c = searchCache.get(key);
+  if (c && Date.now() - c.at < 15 * 60 * 1000) return c.items;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&hl=fr&gl=FR`, {
+      signal: ctl.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+        'Accept-Language': 'fr-FR,fr;q=0.9',
+        Cookie: 'CONSENT=YES+cb; SOCS=CAI',
+      },
+    });
+    const html = await r.text();
+    const m = html.match(/var ytInitialData\s*=\s*(\{.+?\});\s*<\/script>/s) || html.match(/window\["ytInitialData"\]\s*=\s*(\{.+?\});/s);
+    if (!m) return null;
+    const out = [];
+    collectVideos(JSON.parse(m[1]), out);
+    if (searchCache.size > 500) searchCache.clear();
+    searchCache.set(key, { at: Date.now(), items: out });
+    return out;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+
 // Liens interdits dans le chat (anti-arnaque), sauf YouTube
 const LINK = /\b((https?:\/\/|www\.)\S+|\S+\.(com|fr|net|org|io|gg|me|ly|xyz|ru|info|biz|co|app|link|site|online|tk)\b\S*)/gi;
 const cleanChat = (t) => t.replace(LINK, (m) => (/youtu\.?be/i.test(m) ? m : '[lien retiré]'));
@@ -190,6 +235,17 @@ io.on('connection', (s) => {
     if (!Number.isFinite(t) || t < 0 || t > 1e6) return;
     p.playback = { playing: !!d.playing, t, at: Date.now() };
     toPartner('playback', { ...p.playback, now: Date.now() });
+  });
+  let lastSearch = 0;
+  s.on('yt-search', async (q, cb) => {
+    if (typeof cb !== 'function' || !u) return;
+    q = str(q, 100);
+    if (!q) return cb({ items: [] });
+    if (Date.now() - lastSearch < 1000) return cb({ error: 'Doucement 🙂 réessaie dans une seconde.' });
+    lastSearch = Date.now();
+    const items = await ytSearch(q);
+    if (!items) return cb({ error: 'La recherche YouTube ne répond pas. Réessaie, ou colle un lien.' });
+    cb({ items });
   });
   s.on('ended', () => { const p = pairOf(); if (p && p.video) { p.playback = { playing: false, t: 0, at: Date.now() }; } });
 
