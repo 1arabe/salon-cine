@@ -52,7 +52,7 @@ async function ytTitle(id) {
 const LINK = /\b((https?:\/\/|www\.)\S+|\S+\.(com|fr|net|org|io|gg|me|ly|xyz|ru|info|biz|co|app|link|site|online|tk)\b\S*)/gi;
 const cleanChat = (t) => t.replace(LINK, (m) => (/youtu\.?be/i.test(m) ? m : '[lien retiré]'));
 
-const online = () => users.size;
+const online = () => io.engine.clientsCount;
 const publicUser = (u) => ({ name: u.name, color: u.color, tags: u.tags });
 const partnerOf = (u) => (u && u.partner ? users.get(u.partner) : null);
 const isBanned = (cid) => { const t = bans.get(cid); if (!t) return false; if (Date.now() > t) { bans.delete(cid); return false; } return true; };
@@ -130,7 +130,7 @@ io.on('connection', (s) => {
   const pairOf = () => (u && u.pair ? pairs.get(u.pair) : null);
   const toPartner = (ev, data) => { const p = partnerOf(u); if (p) io.to(p.id).emit(ev, data); };
 
-  s.emit('online', online() + 1);
+  s.emit('online', online());
 
   s.on('hello', (d, cb) => {
     if (typeof cb !== 'function' || u) return;
