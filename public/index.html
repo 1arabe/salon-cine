@@ -107,14 +107,15 @@
 
   <aside>
     <div class="voiceBox">
-      <button id="voiceBtn">Rejoindre le vocal</button>
+      <button id="voiceBtn">Rejoindre le chat vocal</button>
       <button class="ghost hide" id="muteBtn">Couper mon micro</button>
     </div>
     <h3>Dans le salon <span class="dim" id="count"></span></h3>
     <ul id="members"></ul>
     <div id="chat" aria-live="polite"></div>
     <div class="typing" id="typing"></div>
-    <form id="chatForm"><input type="text" id="msg" maxlength="400" placeholder="Écrire un message…" autocomplete="off"><button>Envoyer</button></form>
+    <form id="chatForm"><button type="button" class="ghost" id="recBtn" aria-label="Enregistrer un message vocal" title="Message vocal">🎤</button><input type="text" id="msg" maxlength="400" placeholder="Écrire un message…" autocomplete="off"><button>Envoyer</button></form>
+    <div id="recBar" class="hide"><span class="recDot"></span><span>Enregistrement <b id="recTime">0:00</b> / 1:00</span><button type="button" class="ghost" id="recCancel">Annuler</button><button type="button" id="recSend">Envoyer</button></div>
   </aside>
 </section>
 

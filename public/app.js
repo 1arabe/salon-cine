@@ -9,15 +9,15 @@ const store = {
 };
 
 const SVC = {
-  youtube:     { label: 'YouTube',     color: '#c4302b', site: 'https://www.youtube.com' },
-  netflix:     { label: 'Netflix',     color: '#8f0a10', site: 'https://www.netflix.com/browse' },
-  disney:      { label: 'Disney+',     color: '#0b2b6b', site: 'https://www.disneyplus.com' },
-  prime:       { label: 'Prime Video', color: '#0f4f73', site: 'https://www.primevideo.com' },
-  max:         { label: 'Max',         color: '#1a2fb8', site: 'https://play.max.com' },
-  crunchyroll: { label: 'Crunchyroll', color: '#b4470d', site: 'https://www.crunchyroll.com' },
-  adn:         { label: 'ADN',         color: '#0d5d6b', site: 'https://animationdigitalnetwork.com' },
-  fichier:     { label: 'Fichier',     color: '#3b2f45', site: '' },
-  autre:       { label: 'Lien',        color: '#3b2f45', site: '' },
+  youtube:     { label: 'YouTube',     mark: '▶',  color: '#c4302b', site: 'https://www.youtube.com' },
+  netflix:     { label: 'Netflix',     mark: 'N',  color: '#8f0a10', site: 'https://www.netflix.com/browse', login: 'https://www.netflix.com/login' },
+  disney:      { label: 'Disney+',     mark: 'D+', color: '#0b2b6b', site: 'https://www.disneyplus.com', login: 'https://www.disneyplus.com/login' },
+  prime:       { label: 'Prime Video', mark: 'P',  color: '#0f4f73', site: 'https://www.primevideo.com', login: 'https://www.primevideo.com' },
+  max:         { label: 'Max',         mark: 'M',  color: '#1a2fb8', site: 'https://play.max.com', login: 'https://auth.max.com/login' },
+  crunchyroll: { label: 'Crunchyroll', mark: 'C',  color: '#b4470d', site: 'https://www.crunchyroll.com', login: 'https://sso.crunchyroll.com/login' },
+  adn:         { label: 'ADN',         mark: 'A',  color: '#0d5d6b', site: 'https://animationdigitalnetwork.com', login: 'https://animationdigitalnetwork.com' },
+  fichier:     { label: 'Fichier',     mark: '⇪',  color: '#3b2f45', site: '' },
+  autre:       { label: 'Lien',        mark: '⛓', color: '#3b2f45', site: '' },
 };
 const TABS = ['youtube', 'netflix', 'disney', 'prime', 'max', 'crunchyroll', 'adn', 'fichier', 'autre'];
 const STREAMING = ['netflix', 'disney', 'prime', 'max', 'crunchyroll', 'adn'];
@@ -214,7 +214,7 @@ let memberTarget = null;
 function renderMembers() {
   $('count').textContent = `${S.members.length}/${S.max}`;
   const needReady = S.current && S.current.kind === 'stream';
-  $('members').innerHTML = S.members.map((m) => `<li data-id="${esc(m.id)}" class="${isHost() && m.id !== S.you ? 'click' : ''}" ${isHost() && m.id !== S.you ? 'tabindex="0" role="button"' : ''}>
+  $('members').innerHTML = S.members.map((m) => `<li data-id="${esc(m.id)}" class="${isHost() && m.id !== S.you ? 'click' : ''}${speaking.has(m.id) ? ' speaking' : ''}" ${isHost() && m.id !== S.you ? 'tabindex="0" role="button"' : ''}>
       <span class="av" style="background:${esc(m.color)}">${esc(m.name.slice(0, 1).toUpperCase())}</span>
       <span>${esc(m.name)}</span>
       ${m.id === S.host ? '<span class="tag">hôte</span>' : ''}
@@ -247,15 +247,63 @@ socket.on('members', ({ host, members }) => {
 
 // ---------- Onglets / choix de la vidéo ----------
 function renderTabs() {
-  $('tabs').innerHTML = TABS.map((k) => `<button class="tab" role="tab" data-k="${k}" aria-selected="${k === tab}">${SVC[k].label}</button>`).join('');
+  $('tabs').innerHTML = TABS.map((k) => `<button class="tab" role="tab" data-k="${k}" aria-selected="${k === tab}" aria-label="${SVC[k].label}">
+      <span class="ico" style="background:${SVC[k].color}">${SVC[k].mark}</span><span>${SVC[k].label}</span>${STREAMING.includes(k) && isLogged(k) ? '<span class="ok" title="Connecté">✓</span>' : ''}</button>`).join('');
   renderPick();
 }
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('.tab'); if (!b) return;
   tab = b.dataset.k; renderTabs();
 });
+// Connexion aux plateformes : chacun se connecte à SON compte avant d'y accéder.
+// (Le site ne voit jamais ton mot de passe : la connexion se fait sur le site officiel.)
+const isLogged = (k) => !!store.get('sc-login-' + k, false);
+const pendingLogin = new Set();
+function loginGate(k, where) {
+  const s = SVC[k];
+  return `<div class="gate">
+    <span class="ico big" style="background:${s.color}">${s.mark}</span>
+    <div><b>Connecte-toi à ${esc(s.label)} pour y accéder</b>
+    <p>La page de connexion officielle ${esc(s.label)} s'ouvre dans un nouvel onglet. Pas de compte ${esc(s.label)} = pas d'accès.</p>
+    <div class="row">
+      <a class="btn" data-login="${k}" href="${s.login}" target="_blank" rel="noopener noreferrer">Se connecter à ${esc(s.label)} ↗</a>
+      <button type="button" class="ghost" data-logged="${k}" ${pendingLogin.has(k) ? '' : 'disabled'}>C'est fait, je suis connecté(e)</button>
+    </div></div></div>`;
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-login]');
+  if (a) { pendingLogin.add(a.dataset.login); setTimeout(() => { renderPick(); if (S && S.current && S.current.service === a.dataset.login) renderStage(); }, 300); }
+  const b = e.target.closest('[data-logged]');
+  if (b && !b.disabled) {
+    store.set('sc-login-' + b.dataset.logged, true); pendingLogin.delete(b.dataset.logged);
+    renderTabs(); if (S && S.current && S.current.service === b.dataset.logged) renderStage();
+  }
+  const o = e.target.closest('[data-logout]');
+  if (o) { store.set('sc-login-' + o.dataset.logout, false); renderTabs(); if (S && S.current && S.current.service === o.dataset.logout) renderStage(); }
+});
+
 function renderPick() {
   const s = SVC[tab], ctl = canControl();
+  if (STREAMING.includes(tab)) {
+    if (!isLogged(tab)) { $('pick').innerHTML = loginGate(tab); return; }
+    $('pick').innerHTML = `<p>Connecté(e) à ${esc(s.label)}. ${ctl ? `Lance ${esc(s.label)} pour tout le salon : chacun devra aussi être connecté à son propre compte.` : "Tu peux proposer ce qu'on regarde : ça ira dans la file d'attente."}</p>
+      <form class="row" id="svcForm">
+        <input type="text" id="svcTitle" maxlength="120" placeholder="Qu'est-ce qu'on regarde ? (ex. One Piece épisode 1000)" autocomplete="off">
+        ${ctl ? `<button value="play">Lancer ${esc(s.label)}</button>` : ''}
+        <button value="queue" class="${ctl ? 'ghost' : ''}">Ajouter à la file</button>
+      </form>
+      <div class="row" style="margin-top:10px">
+        <a class="btn ghost" href="${s.site}" target="_blank" rel="noopener noreferrer">Ouvrir ${esc(s.label)} ↗</a>
+        <button type="button" class="ghost" data-logout="${tab}">Changer de compte</button>
+      </div>`;
+    $('svcForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const action = e.submitter && e.submitter.value === 'play' ? 'play' : 'queue-add';
+      socket.emit(action, { service: tab, title: $('svcTitle').value.trim() });
+      $('svcTitle').value = '';
+    });
+    return;
+  }
   if (tab === 'fichier') {
     $('pick').innerHTML = `<p>Un fichier vidéo de ton appareil (film, épisode…). <strong>Chaque personne doit avoir le même fichier</strong> : on le choisit chacun de son côté, et la lecture est synchronisée.</p>
       <div class="row">${ctl ? '<button id="fileNow">Choisir et lire maintenant</button>' : ''}<button class="${ctl ? 'ghost' : ''}" id="fileQueue">Choisir et ajouter à la file</button></div>`;
@@ -266,7 +314,7 @@ function renderPick() {
   const hint = {
     youtube: 'Colle le lien d’une vidéo YouTube : elle est lue ici, synchronisée pour tout le monde.',
     autre: 'N’importe quel lien : une vidéo .mp4/.webm est lue ici en synchro ; un autre site (animés, films…) s’ouvre chez chacun.',
-  }[tab] || `Colle le lien exact du film ou de l’épisode ${s.label}, ou choisis ${s.label} sans lien. Chacun regarde sur <strong>son propre compte</strong>.`;
+  }[tab];
   $('pick').innerHTML = `<p>${hint}${ctl ? '' : " Tu peux proposer des vidéos : elles vont dans la file d'attente."}</p>
     <form class="row" id="linkForm">
       <input type="text" id="link" inputmode="url" placeholder="https://…" autocomplete="off">
@@ -274,7 +322,6 @@ function renderPick() {
       <button value="queue" class="${ctl ? 'ghost' : ''}">Ajouter à la file</button>
     </form>
     <div class="row" style="margin-top:10px">
-      ${ctl && STREAMING.includes(tab) ? `<button type="button" class="ghost" id="svcBtn">Choisir ${esc(s.label)} sans lien</button>` : ''}
       ${s.site ? `<a class="btn ghost" href="${s.site}" target="_blank" rel="noopener noreferrer">Chercher sur ${esc(s.label)} ↗</a>` : ''}
     </div>`;
   $('linkForm').addEventListener('submit', (e) => {
@@ -284,8 +331,6 @@ function renderPick() {
     socket.emit(action, { url });
     $('link').value = '';
   });
-  const sb = document.getElementById('svcBtn');
-  if (sb) sb.addEventListener('click', () => socket.emit('play', { service: tab }));
 }
 
 // Fichiers locaux : on garde l'URL du fichier choisi pour ne pas le redemander
@@ -356,10 +401,14 @@ function renderStage() {
   const s = SVC[m.service] || SVC.autre;
   const name = m.service === 'autre' ? (m.host || 'le site') : s.label;
   const mine = me();
+  if (STREAMING.includes(m.service) && !isLogged(m.service)) {
+    st.innerHTML = `<div class="stream" style="--svc:${s.color}"><h2>${esc(m.title)}</h2>${loginGate(m.service)}</div>` + floaters;
+    return;
+  }
   st.innerHTML = `<div class="stream" style="--svc:${s.color}">
     <h2>${esc(m.title)}</h2>
-    <p>Chacun regarde sur <strong>son propre compte ${esc(name)}</strong> : pas de compte, pas de visionnage. Ouvre le lien, mets la vidéo au début en pause, puis coche « prêt ».</p>
-    <a class="btn" href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener noreferrer">Ouvrir sur mon compte ${esc(name)} ↗</a>
+    <p>${STREAMING.includes(m.service) ? `Ouvre ${esc(name)}, mets ${m.title !== name ? '« ' + esc(m.title) + ' »' : 'la vidéo choisie'} au début en pause, puis coche « prêt ». L'hôte lance le décompte et tout le monde appuie sur lecture en même temps.` : `Chacun regarde sur <strong>son propre compte ${esc(name)}</strong>. Ouvre le lien, mets la vidéo au début en pause, puis coche « prêt ».`}</p>
+    <div class="row"><a class="btn" href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener noreferrer">Ouvrir ${esc(name)} ↗</a>${STREAMING.includes(m.service) ? `<button type="button" class="ghost" data-logout="${m.service}">Changer de compte</button>` : ''}</div>
     <label><input type="checkbox" id="readyBox" ${mine && mine.ready ? 'checked' : ''}> Je suis connecté(e) et prêt(e)</label>
     <div class="clock"><span id="readyCount"></span> · Chrono commun : <strong id="clock">00:00</strong> <span id="clockState"></span></div>
     <div class="ctrls">${canControl() ? `
@@ -495,7 +544,13 @@ socket.on('react', ({ e, name, color }) => {
 function addChat(m) {
   const d = document.createElement('div');
   if (m.sys) { d.className = 'sys'; d.textContent = m.text; }
-  else {
+  else if (m.voice) {
+    const b = document.createElement('b'); b.textContent = m.name + ' : '; b.style.color = m.color || '#ffb199';
+    const au = document.createElement('audio'); au.controls = true; au.preload = 'metadata';
+    au.src = URL.createObjectURL(new Blob([m.audio], { type: m.mime }));
+    const sm = document.createElement('small'); sm.className = 'dim'; sm.textContent = ` message vocal · ${fmt(m.dur)}`;
+    d.className = 'vmsg'; d.append(b, sm, au);
+  } else {
     const b = document.createElement('b'); b.textContent = m.name + ' : '; b.style.color = m.color || '#ffb199';
     d.append(b, document.createTextNode(m.text));
   }
@@ -507,6 +562,43 @@ $('chatForm').addEventListener('submit', (e) => {
   const t = $('msg').value.trim(); if (!t) return;
   socket.emit('chat', t); $('msg').value = '';
 });
+// Enregistrer un message vocal (60 s max)
+let rec = null, recChunks = [], recStart = 0, recTimer = null, recCancel = false;
+function recMime() {
+  const c = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'];
+  return window.MediaRecorder ? c.find((t) => MediaRecorder.isTypeSupported(t)) || '' : '';
+}
+async function startRec() {
+  if (!window.MediaRecorder || !navigator.mediaDevices) return showBanner('Les messages vocaux ne marchent pas sur ce navigateur.');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch { return showBanner('Micro refusé : autorise le micro pour envoyer un message vocal.'); }
+  const mime = recMime();
+  rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
+  recChunks = []; recCancel = false; recStart = Date.now();
+  rec.ondataavailable = (e) => e.data.size && recChunks.push(e.data);
+  rec.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop());
+    clearInterval(recTimer); $('recBar').classList.add('hide'); $('chatForm').classList.remove('hide');
+    const dur = (Date.now() - recStart) / 1000;
+    if (recCancel || dur < 0.8) return;
+    const blob = new Blob(recChunks, { type: rec.mimeType || mime || 'audio/webm' });
+    socket.emit('voice-msg', { audio: await blob.arrayBuffer(), mime: blob.type.split(';')[0], dur });
+  };
+  rec.start(250);
+  $('chatForm').classList.add('hide'); $('recBar').classList.remove('hide');
+  $('recTime').textContent = '0:00';
+  recTimer = setInterval(() => {
+    const t = (Date.now() - recStart) / 1000;
+    $('recTime').textContent = fmt(t).replace(/^0/, '');
+    if (t >= 60) stopRec(false);
+  }, 250);
+}
+function stopRec(cancel) { if (!rec || rec.state === 'inactive') return; recCancel = cancel; rec.stop(); }
+$('recBtn').addEventListener('click', startRec);
+$('recSend').addEventListener('click', () => stopRec(false));
+$('recCancel').addEventListener('click', () => stopRec(true));
+
 let lastTyping = 0;
 $('msg').addEventListener('input', () => { if (Date.now() - lastTyping > 2000) { lastTyping = Date.now(); socket.emit('typing'); } });
 const typers = new Map();
@@ -518,6 +610,26 @@ socket.on('typing', (n) => { clearTimeout(typers.get(n)); typers.set(n, setTimeo
 const RTC = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
 let localStream = null, muted = false;
 const peers = new Map(); // id -> {pc, audio, pending:[]}
+let actx = null;
+const speaking = new Set(), meters = new Map();
+function watchLevel(stream, id) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const an = actx.createAnalyser(); an.fftSize = 512;
+    actx.createMediaStreamSource(stream).connect(an);
+    meters.set(id, an);
+  } catch {}
+}
+setInterval(() => {
+  if (!S || !meters.size) return;
+  const buf = new Uint8Array(256);
+  for (const [id, an] of meters) {
+    an.getByteTimeDomainData(buf);
+    let sum = 0; for (const v of buf) sum += (v - 128) ** 2;
+    const on = Math.sqrt(sum / buf.length) > 6 && !(id === S.you && muted);
+    if (on !== speaking.has(id)) { on ? speaking.add(id) : speaking.delete(id); const li = document.querySelector(`#members li[data-id="${CSS.escape(id)}"]`); if (li) li.classList.toggle('speaking', on); }
+  }
+}, 150);
 
 function peer(id) {
   if (peers.has(id)) return peers.get(id);
@@ -526,7 +638,7 @@ function peer(id) {
   const audio = new Audio(); audio.autoplay = true;
   const p = { pc, audio, pending: [] };
   pc.onicecandidate = (e) => e.candidate && socket.emit('signal', { to: id, data: { candidate: e.candidate } });
-  pc.ontrack = (e) => { audio.srcObject = e.streams[0]; audio.play().catch(() => {}); };
+  pc.ontrack = (e) => { audio.srcObject = e.streams[0]; audio.play().catch(() => {}); watchLevel(e.streams[0], id); };
   pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) dropPeer(id); };
   peers.set(id, p);
   return p;
@@ -558,15 +670,18 @@ socket.on('voice-gone', dropPeer);
 function dropPeer(id) {
   const p = peers.get(id); if (!p) return;
   try { p.pc.close(); } catch {}
-  p.audio.srcObject = null; peers.delete(id);
+  p.audio.srcObject = null; peers.delete(id); meters.delete(id); speaking.delete(id);
 }
 async function voiceJoin() {
   if (!navigator.mediaDevices || !window.RTCPeerConnection) return showBanner('Le vocal n’est pas disponible sur ce navigateur.');
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {}
   try { localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
   catch { return showBanner('Micro refusé : autorise le micro dans ton navigateur pour parler (le site doit être en https).'); }
   muted = false;
+  watchLevel(localStream, S.you);
+  if (actx && actx.state === 'suspended') actx.resume();
   socket.emit('voice-join');
-  $('voiceBtn').textContent = 'Quitter le vocal'; $('voiceBtn').classList.add('on');
+  $('voiceBtn').textContent = 'Quitter le chat vocal'; $('voiceBtn').classList.add('on');
   $('muteBtn').classList.remove('hide'); $('muteBtn').textContent = 'Couper mon micro';
 }
 function voiceLeave(silent) {
@@ -574,7 +689,8 @@ function voiceLeave(silent) {
   if (!silent) socket.emit('voice-leave');
   [...peers.keys()].forEach(dropPeer);
   localStream.getTracks().forEach((t) => t.stop()); localStream = null;
-  $('voiceBtn').textContent = 'Rejoindre le vocal'; $('voiceBtn').classList.remove('on');
+  meters.clear(); speaking.clear();
+  $('voiceBtn').textContent = 'Rejoindre le chat vocal'; $('voiceBtn').classList.remove('on');
   $('muteBtn').classList.add('hide');
 }
 $('voiceBtn').addEventListener('click', () => (localStream ? voiceLeave() : voiceJoin()));

@@ -120,3 +120,21 @@ dialog label{font-size:14px;color:var(--dim)}
 }
 .noServer{background:#4a1515;border:2px solid var(--acc);border-radius:18px;padding:18px 20px;margin-bottom:16px;font-size:17px}
 .noServer b{font-size:22px}.noServer p{margin:6px 0}.noServer ol{margin:8px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:4px}
+/* Icônes des plateformes */
+.tab{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 8px}
+.ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;flex:none;letter-spacing:-.5px}
+.ico.big{width:56px;height:56px;border-radius:14px;font-size:24px}
+.tab .ok{color:var(--ok);font-weight:800}
+.gate{display:flex;gap:16px;align-items:flex-start;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:16px}
+.gate b{font-size:18px}.gate p{margin:4px 0 12px;opacity:.85}
+.gate .btn{background:#fff;color:#111}
+/* Chat vocal : qui parle */
+#members li.speaking .av{box-shadow:0 0 0 3px var(--ok)}
+/* Messages vocaux */
+#chat .vmsg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+#chat .vmsg audio{width:100%;height:40px}
+#chatForm #recBtn{padding:8px 12px;font-size:18px}
+#recBar{display:flex;align-items:center;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);flex-wrap:wrap}
+#recBar span:nth-child(2){margin-right:auto}
+.recDot{width:12px;height:12px;border-radius:50%;background:#ff3b3b;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
