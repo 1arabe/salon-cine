@@ -37,6 +37,15 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;paddin
 .steps b{width:30px;height:30px;border-radius:50%;background:var(--accSoft);border:1px solid rgba(139,124,246,.45);display:grid;place-items:center;font-size:14px;color:var(--acc2);flex:none}
 .startCard{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:8px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .startCard>label{font-size:14px;color:var(--dim);margin-top:6px}
+.photoRow{display:flex;gap:14px;align-items:center;margin-bottom:4px}
+.photoPick{width:72px;height:72px;min-height:72px;padding:0;border-radius:50%;background:var(--bg2);border:2px dashed #3a3448;color:var(--dim);overflow:hidden;flex:none}
+.photoPick:hover{background:var(--panel2);border-color:var(--acc)}
+.photoPick img{width:100%;height:100%;object-fit:cover}
+.photoPick svg{width:26px;height:26px}
+.photoTxt{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.photoTxt b{font-size:15px}
+.photoTxt .row{gap:14px;margin-top:2px}
+.av.photo{object-fit:cover;border:2px solid;background:#000}
 .colors{display:flex;gap:10px;flex-wrap:wrap}
 .colors button{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:3px solid transparent}
 .colors button[aria-pressed=true]{border-color:#fff}
@@ -201,5 +210,6 @@ dialog[open]{animation:popIn .25s}dialog[open]::backdrop{animation:fadeIn .25s}
   .resList{flex-direction:column;flex-wrap:nowrap}
   .res{flex:0 0 auto;width:100%}
   .thumb{width:120px;height:68px}
+  .empty{padding:12px;gap:4px}.empty strong{font-size:18px}.empty span{font-size:13.5px}.emptyIco{width:52px;height:52px;border-radius:16px}.emptyIco svg{width:28px;height:28px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

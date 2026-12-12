@@ -38,6 +38,15 @@
     </div>
 
     <form class="startCard" id="startForm">
+      <div class="photoRow">
+        <button type="button" class="photoPick" id="photoPick" aria-label="Choisir une photo de profil"><img id="photoImg" alt="" class="hide"><span id="photoPh"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button>
+        <div class="photoTxt">
+          <b>Photo de profil</b>
+          <span class="dim">Facultatif. Seule la personne avec qui tu parles la voit.</span>
+          <div class="row"><button type="button" class="link" id="photoChange">Choisir une photo</button><button type="button" class="link hide" id="photoRemove">Retirer</button></div>
+        </div>
+        <input type="file" id="photoFile" accept="image/*" hidden>
+      </div>
       <label for="name">Ton pseudo</label>
       <input type="text" id="name" maxlength="20" autocomplete="nickname" placeholder="ex. Yanis">
       <label>Ta couleur</label>

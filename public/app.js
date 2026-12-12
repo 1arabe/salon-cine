@@ -12,7 +12,7 @@ const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59'
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
 const EMOJIS = ['😂', '🤣', '😍', '🥰', '😭', '😮', '😱', '🤔', '😎', '🙄', '😴', '🤡', '🔥', '💀', '👀', '👏', '🙏', '💜', '❤️', '💯', '🍿', '🎬', '✨', '👍'];
 const SUGGEST = ['anime', 'rap', 'foot', 'gaming', 'musique', 'films', 'humour', 'manga', 'k-pop', 'science'];
-const REASONS = ['Contenu sexuel', 'Harcèlement / insultes', 'Racisme / haine', 'Arnaque / pub', 'A l’air mineur', 'Autre'];
+const REASONS = ['Photo inappropriée', 'Contenu sexuel', 'Harcèlement / insultes', 'Racisme / haine', 'Arnaque / pub', 'A l’air mineur', 'Autre'];
 
 // ---------- Profil ----------
 const profile = Object.assign({ cid: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2), name: '', color: COLORS[0], tags: [], blocked: [] }, store.get('vybe-profile', {}));
@@ -25,6 +25,37 @@ function renderColors() {
 renderColors();
 $('colors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; profile.color = b.dataset.c; save(); renderColors(); });
 $('name').addEventListener('input', () => { profile.name = $('name').value.trim(); save(); });
+
+// ---------- Photo de profil ----------
+function renderPhoto() {
+  const has = !!profile.photo;
+  $('photoImg').classList.toggle('hide', !has); $('photoPh').classList.toggle('hide', has);
+  if (has) $('photoImg').src = profile.photo;
+  $('photoRemove').classList.toggle('hide', !has);
+  $('photoChange').textContent = has ? 'Changer' : 'Choisir une photo';
+}
+renderPhoto();
+const pickPhoto = () => $('photoFile').click();
+$('photoPick').addEventListener('click', pickPhoto);
+$('photoChange').addEventListener('click', pickPhoto);
+$('photoRemove').addEventListener('click', () => { profile.photo = null; save(); renderPhoto(); ready = false; });
+$('photoFile').addEventListener('change', async () => {
+  const f = $('photoFile').files[0]; $('photoFile').value = '';
+  if (!f) return;
+  if (!f.type.startsWith('image/')) { $('homeErr').textContent = 'Choisis une image.'; return; }
+  try {
+    const url = URL.createObjectURL(f);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const S = 192, side = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+    URL.revokeObjectURL(url);
+    let data = c.toDataURL('image/jpeg', 0.8);
+    if (data.length > 58000) data = c.toDataURL('image/jpeg', 0.6);
+    profile.photo = data; save(); renderPhoto(); ready = false; // renvoyée au serveur au prochain « Commencer »
+    $('homeErr').textContent = '';
+  } catch { $('homeErr').textContent = 'Impossible de lire cette image. Essaie une autre photo.'; }
+});
 
 function renderTags() {
   $('tagBox').querySelectorAll('.tag').forEach((t) => t.remove());
@@ -63,7 +94,7 @@ setInterval(syncClock, 30000);
 socket.on('online', (n) => { $('onlineCount').textContent = n.toLocaleString('fr-FR'); });
 
 function hello(cb) {
-  socket.emit('hello', { cid: profile.cid, name: profile.name, color: profile.color, tags: profile.tags, blocked: profile.blocked, adult: true }, (res) => {
+  socket.emit('hello', { cid: profile.cid, name: profile.name, color: profile.color, tags: profile.tags, blocked: profile.blocked, photo: profile.photo || null, adult: true }, (res) => {
     if (!res || res.error) { toHome(res ? res.error : 'Connexion impossible.'); return; }
     ready = true; syncClock(); cb && cb();
   });
@@ -76,7 +107,7 @@ $('startForm').addEventListener('submit', (e) => {
   if (NO_SERVER || !socket.connected) { $('homeErr').textContent = 'Impossible de joindre le serveur. Recharge la page.'; return; }
   store.set('vybe-adult', true);
   $('homeErr').textContent = '';
-  if (ready) startSearch(); else hello(startSearch);
+  hello(startSearch); // renvoie le profil à jour (pseudo, photo, intérêts)
 });
 socket.on('connect', () => { if (ready || state !== 'home') { ready = false; hello(() => { if (state !== 'home') startSearch(); }); } });
 socket.on('disconnect', () => { if (state !== 'home') showBanner('Connexion perdue… reconnexion en cours.'); });
@@ -139,7 +170,7 @@ function leaveMatchUi() {
 function renderPartner(voiceOn) {
   if (!partner) return;
   $('partner').innerHTML = `
-    <span class="av big" style="background:${esc(partner.color)}">${esc(partner.name.slice(0, 1).toUpperCase())}</span>
+    ${partner.photo ? `<img class="av big photo" alt="Photo de ${esc(partner.name)}" src="${esc(partner.photo)}" style="border-color:${esc(partner.color)}">` : `<span class="av big" style="background:${esc(partner.color)}">${esc(partner.name.slice(0, 1).toUpperCase())}</span>`}
     <div class="pinfo"><b>${esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span>
     ${partner.tags.length ? `<div class="ptags">${partner.tags.map((t) => `<i>${esc(t)}</i>`).join('')}</div>` : ''}</div>`;
 }
