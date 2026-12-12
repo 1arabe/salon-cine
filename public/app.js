@@ -1,4 +1,4 @@
-// Salon Ciné — application cliente
+// vybe — application cliente
 {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,6 +19,9 @@ const SVC = {
   fichier:     { label: 'Fichier',     mark: '⇪',  color: '#3b2f45', site: '' },
   autre:       { label: 'Lien',        mark: '⛓', color: '#3b2f45', site: '' },
 };
+// Icône d'une plateforme. Si tu déposes son logo officiel dans public/logos/<nom>.png
+// (ex. netflix.png), il remplace automatiquement la lettre de couleur.
+const ico = (k, big) => `<span class="ico${big ? ' big' : ''}" style="background:${SVC[k].color}">${SVC[k].mark}<img src="logos/${k}.png" alt="" onload="this.parentNode.classList.add('hasLogo')" onerror="this.remove()"></span>`;
 const TABS = ['youtube', 'netflix', 'disney', 'prime', 'max', 'crunchyroll', 'adn', 'fichier', 'autre'];
 const STREAMING = ['netflix', 'disney', 'prime', 'max', 'crunchyroll', 'adn'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
@@ -70,7 +73,7 @@ function embedJoin() {
     if (res && res.ok) return enterRoom(res, q.get('pass') || '');
     document.body.innerHTML = '';
     const d = document.createElement('div'); d.className = 'embedErr';
-    d.textContent = 'Salon Ciné : ' + (res ? res.error : 'connexion impossible') + ' Rouvre ton salon sur le site.';
+    d.textContent = 'vybe : ' + (res ? res.error : 'connexion impossible') + ' Rouvre ton salon sur le site.';
     document.body.append(d);
   });
 }
@@ -326,7 +329,7 @@ socket.on('members', ({ host, members }) => {
 // ---------- Onglets / choix de la vidéo ----------
 function renderTabs() {
   $('tabs').innerHTML = TABS.map((k) => `<button class="tab" role="tab" data-k="${k}" aria-selected="${k === tab}" aria-label="${SVC[k].label}">
-      <span class="ico" style="background:${SVC[k].color}">${SVC[k].mark}</span><span>${SVC[k].label}</span>${STREAMING.includes(k) && isLogged(k) ? '<span class="ok" title="Connecté">✓</span>' : ''}</button>`).join('');
+      ${ico(k)}<span>${SVC[k].label}</span>${STREAMING.includes(k) && isLogged(k) ? '<span class="ok" title="Connecté">✓</span>' : ''}</button>`).join('');
   renderPick();
 }
 $('tabs').addEventListener('click', (e) => {
@@ -340,7 +343,7 @@ const pendingLogin = new Set();
 function loginGate(k, where) {
   const s = SVC[k];
   return `<div class="gate">
-    <span class="ico big" style="background:${s.color}">${s.mark}</span>
+    ${ico(k, true)}
     <div><b>Connecte-toi à ${esc(s.label)} pour y accéder</b>
     <p>La page de connexion officielle ${esc(s.label)} s'ouvre dans un nouvel onglet. Pas de compte ${esc(s.label)} = pas d'accès.</p>
     <div class="row">
@@ -491,7 +494,7 @@ function renderStage() {
     <label><input type="checkbox" id="readyBox" ${mine && mine.ready ? 'checked' : ''}> Je suis connecté(e) et prêt(e)</label>
     ${STREAMING.includes(m.service) ? (mine && mine.ext
       ? '<p class="extOk">✓ Synchro automatique active : lecture, pause et avance suivent le salon tout seuls.</p>'
-      : `<p class="extTip">Pour que ${esc(name)} se synchronise tout seul (comme sur Rave), installe l'<a href="extension.html" target="_blank" rel="noopener">extension Salon Ciné</a> sur ordinateur. Sans elle, utilisez le décompte.</p>`) : ''}
+      : `<p class="extTip">Pour que ${esc(name)} se synchronise tout seul (comme sur Rave), installe l'<a href="extension.html" target="_blank" rel="noopener">extension vybe</a> sur ordinateur. Sans elle, utilisez le décompte.</p>`) : ''}
     <div class="clock"><span id="readyCount"></span> · Chrono commun : <strong id="clock">00:00</strong> <span id="clockState"></span></div>
     <div class="ctrls">${canControl() ? `
       <button class="main" id="startBtn">Lancer ensemble (décompte 5 s)</button>

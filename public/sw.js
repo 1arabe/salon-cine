@@ -1,4 +1,4 @@
-// Permet d'installer Salon Ciné comme une appli. Réseau d'abord, cache en secours.
+// Permet d'installer vybe comme une appli. Réseau d'abord, cache en secours.
 const CACHE = 'salon-cine-v5';
 const SHELL = ['/', '/style.css', '/app.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });

@@ -272,3 +272,7 @@ dialog[open]{animation:popIn .25s}dialog[open]::backdrop{animation:fadeIn .25s}
 #overlay:not(.hide){animation:fadeIn .2s}
 #ovNum.tick{animation:popIn .45s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,.av.speaking,.speaking .av{animation:none!important;transition:none!important}}
+.ico{position:relative;overflow:hidden}
+.ico img{display:none}
+.ico.hasLogo{background:#fff!important;color:transparent}
+.ico.hasLogo img{display:block;position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);object-fit:contain}

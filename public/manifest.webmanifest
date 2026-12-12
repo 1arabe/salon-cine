@@ -1,6 +1,6 @@
 {
-  "name": "Salon Ciné",
-  "short_name": "Salon Ciné",
+  "name": "vybe",
+  "short_name": "vybe",
   "description": "Regardez YouTube, Netflix, Disney+, Prime, Max et des animés ensemble.",
   "start_url": "/",
   "display": "standalone",
