@@ -136,8 +136,23 @@ $('stopBtn').addEventListener('click', () => { socket.emit('stop'); toHome(); })
 // « Suivant » demande une confirmation (2e appui dans les 3 s) pour éviter les skips par erreur
 let nextArmed = 0, nextTimer = null;
 function disarmNext() { nextArmed = 0; clearTimeout(nextTimer); $('nextBtn').classList.remove('confirm'); $('nextTxt').textContent = 'Suivant'; }
+// Délai de 5 s avant de pouvoir passer à quelqu'un d'autre
+const SKIP_COOLDOWN = 5000;
+let matchedAt = 0, coolTimer = null;
+function startCooldown() {
+  matchedAt = Date.now();
+  clearInterval(coolTimer);
+  const tick = () => {
+    const left = Math.ceil((SKIP_COOLDOWN - (Date.now() - matchedAt)) / 1000);
+    if (left > 0 && state === 'matched') { $('nextBtn').classList.add('cool'); $('nextTxt').textContent = `Suivant · ${left}`; }
+    else { clearInterval(coolTimer); $('nextBtn').classList.remove('cool'); if (!nextArmed) $('nextTxt').textContent = 'Suivant'; }
+  };
+  tick(); coolTimer = setInterval(tick, 250);
+}
+socket.on('next-wait', () => { if (state === 'searching') setTimeout(() => socket.emit('next'), 700); }); // rare : horloge du serveur un peu en avance
 $('nextBtn').addEventListener('click', () => {
   if (state !== 'matched') return;
+  if (Date.now() - matchedAt < SKIP_COOLDOWN) { replay($('nextBtn'), 'shake'); return; }
   if (Date.now() < nextArmed) { disarmNext(); socket.emit('next'); startSearch(); return; }
   nextArmed = Date.now() + 3000;
   $('nextBtn').classList.add('confirm'); $('nextTxt').textContent = 'Sûr ? Confirme';
@@ -153,6 +168,7 @@ socket.on('matched', ({ partner: p, common, now: srv }) => {
   $('chat').innerHTML = '';
   renderPartner(false);
   replay($('partner'), 'viewIn');
+  startCooldown();
   sys(`Tu parles maintenant avec ${p.name}.${common.length ? ' Point commun : ' + common.join(', ') + ' ✦' : ''} Dites bonjour !`);
   renderStage(); renderNow();
   $('msg').focus();

@@ -127,6 +127,11 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;paddin
 .next{flex:1;min-height:52px;border-radius:16px;font-size:18px;font-weight:700;background:linear-gradient(135deg,var(--acc),#6e5ce6)}
 .next.confirm{background:linear-gradient(135deg,#e5484d,#c2363b);font-size:16px;white-space:nowrap}
 .next.confirm svg{display:none}
+.next.cool{white-space:nowrap;background:var(--panel2);color:var(--dim);cursor:not-allowed;font-variant-numeric:tabular-nums}
+.next.cool:hover{background:var(--panel2)}
+.next.cool svg{display:none}
+.next.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
 .next.confirm:hover{background:linear-gradient(135deg,#f0595e,#e5484d)}
 .next:hover{background:linear-gradient(135deg,var(--acc2),var(--acc))}
 
