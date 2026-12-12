@@ -138,3 +138,8 @@ dialog label{font-size:14px;color:var(--dim)}
 #recBar span:nth-child(2){margin-right:auto}
 .recDot{width:12px;height:12px;border-radius:50%;background:#ff3b3b;animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.25}}
+/* Extension */
+.tag.ext{background:#1f6b45}
+.extOk{background:rgba(31,107,69,.55);border-radius:12px;padding:8px 12px;font-weight:600}
+.extTip{background:rgba(0,0,0,.35);border-radius:12px;padding:8px 12px}
+.extTip a{color:#fff;font-weight:700}

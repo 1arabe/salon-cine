@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extension Salon Ciné</title>
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#110c12;--panel:#1c1520;--line:#33283a;--ink:#f6eef3;--dim:#b3a5b0;--acc:#ff5a3c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Outfit,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:32px 18px 60px}
+a{color:#ffb199}
+.brand{font-weight:800;font-size:22px}.brand span{color:var(--acc)}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:18px 0 12px}
+.lead{color:var(--dim);font-size:18px;margin:0 0 22px}
+.dl{display:inline-flex;align-items:center;background:var(--acc);color:#fff;text-decoration:none;font-weight:700;border-radius:14px;padding:14px 22px;font-size:18px}
+ol{padding:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:12px;margin:28px 0}
+li{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px 16px 62px;position:relative;counter-increment:s}
+li::before{content:counter(s);position:absolute;left:16px;top:14px;width:32px;height:32px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font-weight:800}
+code{background:#0b080c;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.note{color:var(--dim);font-size:15px}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">Salon <span>Ciné</span></div>
+  <h1>Netflix et Disney+ synchronisés, tout seuls.</h1>
+  <p class="lead">Avec l'extension, quand quelqu'un met pause, relance ou avance sur Netflix, Disney+, Prime Video, Max, Crunchyroll ou ADN, la vidéo de tout le salon suit automatiquement. Chacun regarde avec son propre compte.</p>
+  <a class="dl" href="salon-cine-extension.zip" download>Télécharger l'extension</a>
+  <ol>
+    <li><b>Décompresse</b> le fichier téléchargé : tu obtiens un dossier <code>salon-cine-extension</code>.</li>
+    <li>Dans <b>Chrome</b> ou <b>Edge</b>, tape dans la barre d'adresse <code>chrome://extensions</code> (ou <code>edge://extensions</code>).</li>
+    <li>Active le <b>Mode développeur</b> (interrupteur en haut à droite, ou à gauche sur Edge).</li>
+    <li>Clique sur <b>Charger l'extension non empaquetée</b> et choisis le dossier <code>salon-cine-extension</code>.</li>
+    <li>Ouvre ton salon sur <a href="/">Salon Ciné</a>, garde l'onglet ouvert, puis lance ta vidéo sur Netflix ou Disney+. Un petit badge « synchronisé ✓ » apparaît en haut à gauche de la vidéo.</li>
+  </ol>
+  <p class="note">L'extension marche sur ordinateur (Chrome, Edge, Brave, Opera). Sur téléphone, les extensions ne sont pas possibles : utilisez le décompte « Lancer ensemble ». Seul l'hôte (ou tout le monde, si l'hôte l'autorise) peut contrôler la lecture.</p>
+</main>
+</body>
+</html>

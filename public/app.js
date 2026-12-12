@@ -220,6 +220,7 @@ function renderMembers() {
       ${m.id === S.host ? '<span class="tag">hôte</span>' : ''}
       ${m.id === S.you ? '<span class="tag you">toi</span>' : ''}
       ${m.voice ? `<span class="tag mic">${m.muted ? 'micro coupé' : 'vocal'}</span>` : ''}
+      ${m.ext ? '<span class="tag ext" title="Extension installée : sa vidéo suit le salon">synchro auto</span>' : ''}
       ${needReady ? `<span class="dot ${m.ready ? 'on' : ''}" title="${m.ready ? 'Connecté et prêt' : 'Pas encore prêt'}"></span>` : ''}
     </li>`).join('');
   const rc = document.getElementById('readyCount');
@@ -239,9 +240,10 @@ $('memberDlg').addEventListener('close', () => {
 });
 socket.on('members', ({ host, members }) => {
   if (!S) return;
-  const wasHost = isHost();
+  const wasHost = isHost(), hadExt = !!(me() && me().ext);
   S.host = host; S.members = members;
   renderMembers();
+  if (hadExt !== !!(me() && me().ext) && S.current && S.current.kind === 'stream') renderStage();
   if (wasHost !== isHost()) { renderHeader(); renderPick(); renderNow(); renderQueue(); if (S.current && S.current.kind === 'stream') renderStage(); }
 });
 
@@ -410,6 +412,9 @@ function renderStage() {
     <p>${STREAMING.includes(m.service) ? `Ouvre ${esc(name)}, mets ${m.title !== name ? '« ' + esc(m.title) + ' »' : 'la vidéo choisie'} au début en pause, puis coche « prêt ». L'hôte lance le décompte et tout le monde appuie sur lecture en même temps.` : `Chacun regarde sur <strong>son propre compte ${esc(name)}</strong>. Ouvre le lien, mets la vidéo au début en pause, puis coche « prêt ».`}</p>
     <div class="row"><a class="btn" href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener noreferrer">Ouvrir ${esc(name)} ↗</a>${STREAMING.includes(m.service) ? `<button type="button" class="ghost" data-logout="${m.service}">Changer de compte</button>` : ''}</div>
     <label><input type="checkbox" id="readyBox" ${mine && mine.ready ? 'checked' : ''}> Je suis connecté(e) et prêt(e)</label>
+    ${STREAMING.includes(m.service) ? (mine && mine.ext
+      ? '<p class="extOk">✓ Synchro automatique active : lecture, pause et avance suivent le salon tout seuls.</p>'
+      : `<p class="extTip">Pour que ${esc(name)} se synchronise tout seul (comme sur Rave), installe l'<a href="extension.html" target="_blank" rel="noopener">extension Salon Ciné</a> sur ordinateur. Sans elle, utilisez le décompte.</p>`) : ''}
     <div class="clock"><span id="readyCount"></span> · Chrono commun : <strong id="clock">00:00</strong> <span id="clockState"></span></div>
     <div class="ctrls">${canControl() ? `
       <button class="main" id="startBtn">Lancer ensemble (décompte 5 s)</button>
