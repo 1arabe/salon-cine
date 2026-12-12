@@ -64,11 +64,20 @@
       <div class="logo small">vybe<span>✦</span></div>
       <form class="linkForm" id="linkForm">
         <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>
-        <input type="text" id="link" inputmode="url" placeholder="Colle un lien YouTube pour le lancer à deux…" autocomplete="off">
-        <button>Lancer</button>
+        <input type="search" id="link" enterkeyhint="search" placeholder="Cherche une vidéo ou colle un lien YouTube…" autocomplete="off">
+        <button>Chercher</button>
       </form>
-      <a class="btn ghost small" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">Chercher sur YouTube ↗</a>
+      <a class="btn ghost small ytOut" id="ytOut" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
     </header>
+    <div class="pasteBar hide" id="pasteBar">
+      <span>Tu as copié le lien d'une vidéo sur YouTube ?</span>
+      <button type="button" id="pasteBtn">Coller et lancer</button>
+      <button type="button" class="iconBtn" id="pasteClose" aria-label="Fermer">✕</button>
+    </div>
+    <div class="results hide" id="results">
+      <div class="resHead"><b id="resTitle">Résultats</b><button type="button" class="iconBtn" id="resClose" aria-label="Fermer les résultats">✕</button></div>
+      <div class="resList" id="resList"></div>
+    </div>
     <div class="banner hide" id="banner" role="status"></div>
     <div class="stage" id="stage"></div>
     <div class="underStage">

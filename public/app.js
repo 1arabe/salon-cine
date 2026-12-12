@@ -131,6 +131,8 @@ function leaveMatchUi() {
   yt = null;
   $('stage').innerHTML = ''; $('nowBar').innerHTML = ''; $('typing').textContent = '';
   $('emojiPop').classList.add('hide');
+  $('pasteBar').classList.add('hide');
+  closeResults();
   hideBanner();
 }
 
@@ -186,11 +188,52 @@ let yt = null, applyingUntil = 0;
 const fmt = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60; return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); };
 const expected = () => (playback.playing ? Math.max(0, playback.t + (now() - playback.at) / 1000) : playback.t);
 
+// Un lien YouTube collé -> lancé directement ; sinon on cherche par titre
+const YT_LINK = /(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S+/i;
+function launch(url) {
+  if (state !== 'matched') { showBanner('Attends d’être avec quelqu’un pour lancer une vidéo.', 3000); return false; }
+  socket.emit('video', url); closeResults(); $('link').value = ''; $('link').blur();
+  return true;
+}
+let searchSeq = 0;
 $('linkForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  const u = $('link').value.trim(); if (!u) return;
-  if (state !== 'matched') return showBanner('Attends d’être avec quelqu’un pour lancer une vidéo.');
-  socket.emit('video', u); $('link').value = '';
+  const q = $('link').value.trim(); if (!q) return;
+  const m = q.match(YT_LINK);
+  if (m) { launch((m[0].startsWith('http') ? '' : 'https://') + m[0]); return; }
+  const seq = ++searchSeq;
+  $('results').classList.remove('hide');
+  $('resTitle').textContent = `Résultats pour « ${q} »`;
+  $('resList').innerHTML = '<div class="resMsg"><span class="spin"></span>Recherche…</div>';
+  $('link').blur();
+  socket.emit('yt-search', q, (res) => {
+    if (seq !== searchSeq) return;
+    if (!res || res.error) { $('resList').innerHTML = `<div class="resMsg">${esc(res ? res.error : 'Erreur.')}</div>`; return; }
+    if (!res.items.length) { $('resList').innerHTML = '<div class="resMsg">Aucune vidéo trouvée. Essaie d’autres mots.</div>'; return; }
+    $('resList').innerHTML = res.items.map((v) => `
+      <button type="button" class="res" data-id="${esc(v.id)}">
+        <span class="thumb"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg">${v.duration ? `<i>${esc(v.duration)}</i>` : ''}</span>
+        <span class="meta"><b>${esc(v.title)}</b><span>${esc(v.channel)}${v.views ? ' · ' + esc(v.views) : ''}</span></span>
+      </button>`).join('');
+  });
+});
+$('resList').addEventListener('click', (e) => { const b = e.target.closest('.res'); if (b) launch('https://youtu.be/' + b.dataset.id); });
+function closeResults() { searchSeq++; $('results').classList.add('hide'); $('resList').innerHTML = ''; }
+$('resClose').addEventListener('click', closeResults);
+
+// Aller-retour avec l'appli YouTube : au retour, on propose de coller le lien copié
+let wentToYT = false;
+$('ytOut').addEventListener('click', () => { wentToYT = true; });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && wentToYT && state === 'matched') { wentToYT = false; $('pasteBar').classList.remove('hide'); }
+});
+$('pasteClose').addEventListener('click', () => $('pasteBar').classList.add('hide'));
+$('pasteBtn').addEventListener('click', async () => {
+  let txt = '';
+  try { txt = await navigator.clipboard.readText(); } catch {}
+  const m = txt && txt.match(YT_LINK);
+  if (m) { if (launch((m[0].startsWith('http') ? '' : 'https://') + m[0])) $('pasteBar').classList.add('hide'); }
+  else { $('pasteBar').classList.add('hide'); $('link').focus(); showBanner('Aucun lien YouTube trouvé : sur YouTube, touche « Partager » puis « Copier le lien ». Tu peux aussi le coller dans la barre en haut.', 6000); }
 });
 socket.on('video', ({ video: v, playback: pb, now: srv }) => {
   offset = srv - Date.now();
@@ -210,7 +253,7 @@ function renderStage() {
   const floaters = '<div class="floaters" id="floaters"></div>';
   if (!video) {
     st.innerHTML = `<div class="empty"><div class="emptyIco"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/></svg></div>
-      <strong>Lancez une vidéo YouTube</strong><span>Colle un lien en haut : elle se lancera pour vous deux en même temps.</span></div>` + floaters;
+      <strong>Lancez une vidéo YouTube</strong><span>Cherche-la par son titre en haut (ou colle un lien) : elle se lancera pour vous deux en même temps.</span></div>` + floaters;
     return;
   }
   st.innerHTML = '<div id="yt"></div>' + floaters;
