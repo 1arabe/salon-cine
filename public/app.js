@@ -11,7 +11,6 @@ function replay(el, cls) { if (!el) return; el.classList.remove(cls); void el.of
 const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59', '#f4f4f4'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
 const EMOJIS = ['😂', '🤣', '😍', '🥰', '😭', '😮', '😱', '🤔', '😎', '🙄', '😴', '🤡', '🔥', '💀', '👀', '👏', '🙏', '💜', '❤️', '💯', '🍿', '🎬', '✨', '👍'];
-const SUGGEST = ['anime', 'rap', 'foot', 'gaming', 'musique', 'films', 'humour', 'manga', 'k-pop', 'science'];
 const REASONS = ['Photo inappropriée', 'Contenu sexuel', 'Harcèlement / insultes', 'Racisme / haine', 'Arnaque / pub', 'A l’air mineur', 'Autre'];
 
 // ---------- Profil ----------
@@ -57,29 +56,6 @@ $('photoFile').addEventListener('change', async () => {
   } catch { $('homeErr').textContent = 'Impossible de lire cette image. Essaie une autre photo.'; }
 });
 
-function renderTags() {
-  $('tagBox').querySelectorAll('.tag').forEach((t) => t.remove());
-  profile.tags.forEach((t) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'tag'; b.dataset.t = t; b.textContent = t + ' ×';
-    $('tagBox').insertBefore(b, $('tagInput'));
-  });
-  $('suggest').innerHTML = SUGGEST.filter((t) => !profile.tags.includes(t)).slice(0, 6).map((t) => `<button type="button" data-t="${t}">+ ${t}</button>`).join('');
-}
-function addTag(t) {
-  t = t.trim().toLowerCase().slice(0, 20);
-  if (!t || profile.tags.includes(t) || profile.tags.length >= 5) return;
-  profile.tags.push(t); save(); renderTags();
-}
-renderTags();
-$('tagInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag($('tagInput').value); $('tagInput').value = ''; }
-  if (e.key === 'Backspace' && !$('tagInput').value && profile.tags.length) { profile.tags.pop(); save(); renderTags(); }
-});
-$('tagBox').addEventListener('click', (e) => {
-  const b = e.target.closest('.tag'); if (b) { profile.tags = profile.tags.filter((t) => t !== b.dataset.t); save(); renderTags(); }
-  else $('tagInput').focus();
-});
-$('suggest').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) addTag(b.dataset.t); });
 $('adult').checked = !!store.get('vybe-adult', false);
 $('rulesBtn').addEventListener('click', () => $('rulesDlg').showModal());
 
@@ -94,20 +70,19 @@ setInterval(syncClock, 30000);
 socket.on('online', (n) => { $('onlineCount').textContent = n.toLocaleString('fr-FR'); });
 
 function hello(cb) {
-  socket.emit('hello', { cid: profile.cid, name: profile.name, color: profile.color, tags: profile.tags, blocked: profile.blocked, photo: profile.photo || null, adult: true }, (res) => {
+  socket.emit('hello', { cid: profile.cid, name: profile.name, color: profile.color, tags: [], blocked: profile.blocked, photo: profile.photo || null, adult: true }, (res) => {
     if (!res || res.error) { toHome(res ? res.error : 'Connexion impossible.'); return; }
     ready = true; syncClock(); cb && cb();
   });
 }
 $('startForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  if ($('tagInput').value.trim()) { addTag($('tagInput').value); $('tagInput').value = ''; }
   if (!profile.name) { $('homeErr').textContent = 'Choisis un pseudo.'; $('name').focus(); return; }
   if (!$('adult').checked) { $('homeErr').textContent = 'vybe est réservé aux 18 ans et plus : coche la case pour continuer.'; return; }
   if (NO_SERVER || !socket.connected) { $('homeErr').textContent = 'Impossible de joindre le serveur. Recharge la page.'; return; }
   store.set('vybe-adult', true);
   $('homeErr').textContent = '';
-  hello(startSearch); // renvoie le profil à jour (pseudo, photo, intérêts)
+  hello(startSearch); // renvoie le profil à jour (pseudo, photo)
 });
 socket.on('connect', () => { if (ready || state !== 'home') { ready = false; hello(() => { if (state !== 'home') startSearch(); }); } });
 socket.on('disconnect', () => { if (state !== 'home') showBanner('Connexion perdue… reconnexion en cours.'); });
@@ -121,7 +96,7 @@ function startSearch() {
   leaveMatchUi();
   $('home').classList.add('hide'); $('chatroom').classList.remove('hide');
   $('searching').classList.remove('hide'); replay($('searching'), 'viewIn');
-  $('searchInfo').textContent = profile.tags.length ? `Avec tes centres d'intérêt en priorité : ${profile.tags.join(', ')}` : 'Avec n’importe qui, au hasard';
+  $('searchInfo').textContent = 'Avec n’importe qui, au hasard';
   socket.emit('search');
 }
 function toHome(msg) {
@@ -169,7 +144,7 @@ socket.on('matched', ({ partner: p, common, now: srv }) => {
   renderPartner(false);
   replay($('partner'), 'viewIn');
   startCooldown();
-  sys(`Tu parles maintenant avec ${p.name}.${common.length ? ' Point commun : ' + common.join(', ') + ' ✦' : ''} Dites bonjour !`);
+  sys(`Tu parles maintenant avec ${p.name}. Dites bonjour !`);
   renderStage(); renderNow();
   $('msg').focus();
 });
@@ -198,8 +173,7 @@ function renderPartner(voiceOn) {
   if (!partner) return;
   $('partner').innerHTML = `
     ${partner.photo ? `<img class="av big photo" alt="Photo de ${esc(partner.name)}" src="${esc(partner.photo)}" style="border-color:${esc(partner.color)}">` : `<span class="av big" style="background:${esc(partner.color)}">${esc(partner.name.slice(0, 1).toUpperCase())}</span>`}
-    <div class="pinfo"><b>${esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span>
-    ${partner.tags.length ? `<div class="ptags">${partner.tags.map((t) => `<i>${esc(t)}</i>`).join('')}</div>` : ''}</div>`;
+    <div class="pinfo"><b>${esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>`;
 }
 
 // ---------- Chat ----------

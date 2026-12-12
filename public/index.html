@@ -51,9 +51,6 @@
       <input type="text" id="name" maxlength="20" autocomplete="nickname" placeholder="ex. Yanis">
       <label>Ta couleur</label>
       <div class="colors" id="colors"></div>
-      <label for="tagInput">Centres d'intérêt <span class="dim">(facultatif, pour tomber sur des gens qui aiment la même chose)</span></label>
-      <div class="tagBox" id="tagBox"><input type="text" id="tagInput" maxlength="20" placeholder="ex. anime, rap, foot… puis Entrée" autocomplete="off"></div>
-      <div class="suggest" id="suggest"></div>
       <label class="check"><input type="checkbox" id="adult"> J'ai <b>18 ans ou plus</b> et j'accepte les <button type="button" class="link" id="rulesBtn">règles de vybe</button></label>
       <button id="startBtn" class="big">Commencer</button>
       <div class="err" id="homeErr" role="alert"></div>
@@ -127,7 +124,7 @@
 <div class="searching hide" id="searching">
   <div class="radar"><i></i><i></i><i></i><span>✦</span></div>
   <b>On cherche quelqu'un…</b>
-  <p class="dim" id="searchInfo">Avec tes centres d'intérêt en priorité</p>
+  <p class="dim" id="searchInfo">Avec n’importe qui, au hasard</p>
   <button class="ghost" id="cancelSearch">Arrêter</button>
 </div>
 
