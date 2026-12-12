@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Salon Ciné</title>
+<meta name="description" content="Regardez YouTube, Netflix, Disney+, Prime, Max et des animés ensemble, jusqu'à 15 par salon.">
+<meta name="theme-color" content="#110c12">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Salon Ciné">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ================= ACCUEIL ================= -->
+<section id="home">
+  <div class="noServer hide" id="noServer">
+    <b>Le site n'est pas lancé correctement.</b>
+    <p>Tu as ouvert le fichier <code>index.html</code> directement : dans ce cas, les salons ne peuvent pas marcher.</p>
+    <ol>
+      <li>Ferme cette page.</li>
+      <li>Installe <strong>Node.js</strong> (version LTS) depuis nodejs.org, si ce n'est pas déjà fait.</li>
+      <li>Dans le dossier <strong>salon-cine</strong> (pas dans « public »), double-clique sur <strong>lancer-windows.bat</strong> (Windows) ou <strong>lancer-mac.command</strong> (Mac).</li>
+      <li>Une fenêtre noire s'ouvre : laisse-la ouverte. Le site s'ouvre tout seul à l'adresse <strong>http://localhost:3000</strong>.</li>
+    </ol>
+  </div>
+  <div class="hero">
+    <div class="brand">Salon <span>Ciné</span></div>
+    <h1>Regardez ensemble,<br>où que vous soyez.</h1>
+    <p>YouTube synchronisé, Netflix, Disney+, Prime, Max et animés sur le compte de chacun. Chat, vocal et réactions, jusqu'à 15 par salon.</p>
+    <button class="ghost hide" id="installBtn">Installer l'appli</button>
+    <p class="iosHint hide" id="iosHint">Sur iPhone : touche Partager, puis « Sur l'écran d'accueil » pour l'installer comme une appli.</p>
+  </div>
+
+  <div class="homeGrid">
+    <form class="card" id="profileForm">
+      <h2>Ton profil</h2>
+      <label for="name">Pseudo</label>
+      <input type="text" id="name" maxlength="24" autocomplete="nickname" placeholder="ex. Yanis">
+      <label>Couleur</label>
+      <div class="colors" id="colors"></div>
+    </form>
+
+    <form class="card" id="createForm">
+      <h2>Créer un salon</h2>
+      <label for="roomName">Nom du salon</label>
+      <input type="text" id="roomName" maxlength="40" placeholder="ex. Soirée One Piece">
+      <div class="switches">
+        <label class="sw"><input type="checkbox" id="isPublic"> Public (visible par tous dans « Salons en direct »)</label>
+        <label class="sw"><input type="checkbox" id="allControl"> Tout le monde peut contrôler la vidéo</label>
+      </div>
+      <label for="roomPass">Mot de passe (facultatif)</label>
+      <input type="text" id="roomPass" maxlength="40" placeholder="laisser vide = sans mot de passe" autocomplete="off">
+      <button id="createBtn">Créer le salon</button>
+    </form>
+
+    <form class="card" id="joinForm">
+      <h2>Rejoindre avec un code</h2>
+      <label for="code">Code du salon</label>
+      <input type="text" id="code" maxlength="10" placeholder="ex. K7P2QX" class="upper" autocomplete="off">
+      <label for="joinPass" class="hide" id="joinPassLabel">Mot de passe</label>
+      <input type="text" id="joinPass" maxlength="40" class="hide" autocomplete="off">
+      <button class="ghost" id="joinBtn">Rejoindre</button>
+    </form>
+  </div>
+  <div class="err" id="homeErr" role="alert"></div>
+
+  <div class="live">
+    <div class="liveHead"><h2>Salons en direct</h2><button class="ghost small" id="refreshBtn">Actualiser</button></div>
+    <div id="publicRooms" class="roomList"><p class="dim">Chargement…</p></div>
+  </div>
+</section>
+
+<!-- ================= SALON ================= -->
+<section id="room" class="hide">
+  <header>
+    <button class="ghost small" id="leaveBtn" aria-label="Quitter le salon">← Quitter</button>
+    <div class="rtitle"><b id="roomTitle">Salon</b><span class="dim" id="roomMeta"></span></div>
+    <span class="code" id="roomCode">------</span>
+    <button class="ghost small" id="copyBtn">Inviter</button>
+    <button class="ghost small hide" id="settingsBtn">Réglages</button>
+    <button class="ghost small" id="reportBtn">Signaler</button>
+  </header>
+
+  <main>
+    <div class="banner hide" id="banner" role="status"></div>
+    <div class="stage" id="stage"></div>
+    <div class="reactBar" id="reactBar"></div>
+
+    <div class="now" id="nowBar"></div>
+
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="pick" id="pick"></div>
+
+    <div class="queueBox">
+      <h3>File d'attente <span class="dim" id="queueCount"></span></h3>
+      <ol id="queue"></ol>
+    </div>
+  </main>
+
+  <aside>
+    <div class="voiceBox">
+      <button id="voiceBtn">Rejoindre le vocal</button>
+      <button class="ghost hide" id="muteBtn">Couper mon micro</button>
+    </div>
+    <h3>Dans le salon <span class="dim" id="count"></span></h3>
+    <ul id="members"></ul>
+    <div id="chat" aria-live="polite"></div>
+    <div class="typing" id="typing"></div>
+    <form id="chatForm"><input type="text" id="msg" maxlength="400" placeholder="Écrire un message…" autocomplete="off"><button>Envoyer</button></form>
+  </aside>
+</section>
+
+<!-- Réglages de l'hôte -->
+<dialog id="settingsDlg">
+  <form method="dialog" id="settingsForm">
+    <h2>Réglages du salon</h2>
+    <label for="sName">Nom</label>
+    <input type="text" id="sName" maxlength="40">
+    <label class="sw"><input type="checkbox" id="sPublic"> Salon public</label>
+    <label class="sw"><input type="checkbox" id="sAll"> Tout le monde peut contrôler la vidéo</label>
+    <label for="sPass">Mot de passe (vide = aucun)</label>
+    <input type="text" id="sPass" maxlength="40" autocomplete="off">
+    <div class="row"><button value="save" id="sSave">Enregistrer</button><button value="cancel" class="ghost">Annuler</button></div>
+  </form>
+</dialog>
+
+<!-- Signalement -->
+<dialog id="reportDlg">
+  <form method="dialog">
+    <h2>Signaler ce salon</h2>
+    <p class="dim">Contenu choquant, harcèlement, arnaque… Le signalement est envoyé au propriétaire du site.</p>
+    <input type="text" id="reportTxt" maxlength="300" placeholder="Explique en quelques mots">
+    <div class="row"><button value="send" id="reportSend">Envoyer</button><button value="cancel" class="ghost">Annuler</button></div>
+  </form>
+</dialog>
+
+<!-- Menu membre (hôte) -->
+<dialog id="memberDlg">
+  <form method="dialog">
+    <h2 id="mdName">Membre</h2>
+    <div class="col">
+      <button value="transfer" class="ghost">Le nommer hôte</button>
+      <button value="kick" class="ghost">Retirer du salon</button>
+      <button value="ban">Bannir du salon</button>
+      <button value="cancel" class="ghost">Fermer</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="overlay" class="hide"><div><b id="ovNum">5</b><span id="ovTxt">Préparez-vous…</span></div></div>
+<input type="file" id="fileInput" accept="video/*" class="hide">
+
+<script src="socket.io/socket.io.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
