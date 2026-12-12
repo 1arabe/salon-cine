@@ -159,6 +159,18 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
 @keyframes rot{to{transform:rotate(360deg)}}
 .results:not(.hide),.pasteBar:not(.hide){animation:slideDown .22s ease}
 
+/* File d'attente */
+.queue{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px;flex:none}
+.qHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 2px 8px;flex-wrap:wrap}
+.qHead b{font-size:15px}.qHead span{color:var(--dim);font-weight:500}
+.qList{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow-y:auto}
+.qItem{display:flex;align-items:center;gap:10px;padding:5px 4px 5px 8px;border-radius:12px;animation:fadeUp .25s ease}
+.qItem:hover{background:var(--panel2)}
+.qNum{width:18px;text-align:center;color:var(--dim);font-size:13px;flex:none}
+.qThumb{width:80px;height:45px;border-radius:8px;object-fit:cover;background:#000;flex:none}
+.qItem .meta{flex:1}
+.qItem .iconBtn{width:36px;height:36px;min-height:36px;font-size:14px;flex:none}
+
 /* Amis */
 .friends{margin-top:10px;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .friendsHead{display:flex;flex-direction:column;gap:1px}.friendsHead span{font-size:13px}

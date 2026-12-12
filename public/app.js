@@ -168,7 +168,7 @@ function leaveMatchUi() {
   exitFs();
   disarmNext();
   voiceOff(true);
-  partner = null; video = null;
+  partner = null; video = null; queue = []; renderQueue();
   if (yt && yt.destroy) try { yt.destroy(); } catch {}
   yt = null;
   $('stage').innerHTML = ''; $('nowBar').innerHTML = ''; $('typing').textContent = '';
@@ -379,7 +379,7 @@ $('linkForm').addEventListener('submit', (e) => {
   if (m) { launch((m[0].startsWith('http') ? '' : 'https://') + m[0]); return; }
   const seq = ++searchSeq;
   $('results').classList.remove('hide');
-  $('resTitle').textContent = `Résultats pour « ${q} »`;
+  $('resTitle').textContent = video ? `« ${q} » · touche une vidéo pour l’ajouter à la file` : `Résultats pour « ${q} »`;
   $('resList').innerHTML = '<div class="resMsg"><span class="spin"></span>Recherche…</div>';
   $('link').blur();
   socket.emit('yt-search', q, (res) => {
@@ -411,12 +411,38 @@ $('pasteBtn').addEventListener('click', async () => {
   if (m) { if (launch((m[0].startsWith('http') ? '' : 'https://') + m[0])) $('pasteBar').classList.add('hide'); }
   else { $('pasteBar').classList.add('hide'); $('link').focus(); showBanner('Aucun lien YouTube trouvé : sur YouTube, touche « Partager » puis « Copier le lien ». Tu peux aussi le coller dans la barre en haut.', 6000); }
 });
-socket.on('video', ({ video: v, playback: pb, now: srv }) => {
+socket.on('video', ({ video: v, playback: pb, queue: q, skippedBy, now: srv }) => {
   offset = srv - Date.now();
-  video = v; playback = pb;
-  sys(`${v.by} lance « ${v.title} »`);
-  renderStage(); renderNow();
+  video = v; playback = pb; queue = q || [];
+  sys(skippedBy ? `${skippedBy} lance « ${v.title} » (file d’attente)` : pb.playing ? `Vidéo suivante : « ${v.title} » (ajoutée par ${v.by})` : `${v.by} lance « ${v.title} »`);
+  renderStage(); renderNow(); renderQueue();
 });
+
+// ---------- File d'attente (partagée entre les deux) ----------
+let queue = [];
+socket.on('queue', ({ queue: q, added }) => {
+  queue = q || [];
+  if (added) sys(`${added.by} a ajouté « ${added.title} » à la file d’attente`);
+  renderQueue();
+});
+function renderQueue() {
+  $('queueBox').classList.toggle('hide', !queue.length);
+  $('qCount').textContent = queue.length ? `(${queue.length})` : '';
+  $('qList').innerHTML = queue.map((q, i) => `
+    <div class="qItem">
+      <span class="qNum">${i + 1}</span>
+      <img class="qThumb" loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(q.id)}/mqdefault.jpg">
+      <span class="meta"><b>${esc(q.title)}</b><span>ajoutée par ${esc(q.by)}</span></span>
+      <button type="button" class="iconBtn" data-qplay="${q.qid}" aria-label="Lancer maintenant" title="Lancer maintenant">▶</button>
+      <button type="button" class="iconBtn" data-qrm="${q.qid}" aria-label="Retirer de la file" title="Retirer">✕</button>
+    </div>`).join('');
+}
+$('qList').addEventListener('click', (e) => {
+  const p = e.target.closest('[data-qplay]'), r = e.target.closest('[data-qrm]');
+  if (p) socket.emit('queue-op', { op: 'play', qid: p.dataset.qplay });
+  if (r) socket.emit('queue-op', { op: 'remove', qid: r.dataset.qrm });
+});
+$('qSkip').addEventListener('click', () => socket.emit('queue-op', { op: 'skip' }));
 socket.on('playback', (p) => { playback = { playing: p.playing, t: p.t, at: p.at }; applyPlayback(); });
 
 function renderNow() {
@@ -448,7 +474,7 @@ async function showYouTube(v) {
     events: {
       onReady: () => { yt = p; applyPlayback(); },
       onStateChange: (e) => {
-        if (e.data === YT.PlayerState.ENDED) { socket.emit('ended'); return; }
+        if (e.data === YT.PlayerState.ENDED) { socket.emit('ended', video && video.id); return; }
         if (Date.now() < applyingUntil) return;
         if (e.data === YT.PlayerState.PLAYING) sendPb(true, p.getCurrentTime());
         else if (e.data === YT.PlayerState.PAUSED) sendPb(false, p.getCurrentTime());
