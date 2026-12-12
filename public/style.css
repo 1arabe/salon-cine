@@ -128,10 +128,10 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
 .results{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:6px;display:flex;flex-direction:column;max-height:min(460px,60vh);flex:none}
 .resHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 6px 10px}
 .resHead b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.resList{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px;overscroll-behavior:contain}
-.res{background:none;color:var(--ink);display:flex;align-items:flex-start;justify-content:flex-start;gap:12px;padding:6px;border-radius:12px;text-align:left;font-weight:400;min-height:0}
+.resList{overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px;overscroll-behavior:contain;flex:1 1 auto;min-height:0}
+.res{flex:1 0 300px;height:auto;align-self:flex-start;background:none;color:var(--ink);display:flex;align-items:flex-start;justify-content:flex-start;gap:12px;padding:6px;border-radius:12px;text-align:left;font-weight:400;min-height:0}
 .res:hover{background:var(--panel2)}
-.thumb{position:relative;width:136px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;flex:none}
+.thumb{position:relative;width:136px;height:77px;border-radius:10px;overflow:hidden;background:#000;flex:none}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .thumb i{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.8);color:#fff;font-style:normal;font-size:12px;padding:0 5px;border-radius:5px}
 .meta{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -198,7 +198,8 @@ dialog[open]{animation:popIn .25s}dialog[open]::backdrop{animation:fadeIn .25s}
   .linkForm button{padding:8px 12px}
   .ytOut{padding:6px 10px!important;white-space:nowrap}
   .reactBar{gap:4px}.reactBar button{min-width:38px;padding:4px 5px;font-size:18px}
-  .resList{grid-template-columns:1fr}
-  .thumb{width:120px}
+  .resList{flex-direction:column;flex-wrap:nowrap}
+  .res{flex:0 0 auto;width:100%}
+  .thumb{width:120px;height:68px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
