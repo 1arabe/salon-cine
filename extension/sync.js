@@ -1,0 +1,131 @@
+// Salon Ciné : synchronise la vidéo de cette page (Netflix, Disney+…) avec le salon.
+(() => {
+  if (window.__scSync) return;
+  window.__scSync = true;
+  const NF = location.hostname.endsWith('netflix.com');
+  let ws = null, link = null, ackId = 0, connected = false, offset = 0;
+  let state = null, video = null, applyingUntil = 0, cdTimer = null;
+  const acks = {};
+  const now = () => Date.now() + offset;
+
+  // ---- Petit badge d'état ----
+  let badge = null, badgeTimer = null;
+  function setBadge(text, stay) {
+    if (!video) return;
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.style.cssText = 'position:fixed;top:14px;left:14px;z-index:2147483647;background:#110c12;color:#f6eef3;border:2px solid #ff5a3c;border-radius:12px;padding:8px 12px;font:600 14px/1.3 system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.5);transition:opacity .3s';
+      (document.body || document.documentElement).appendChild(badge);
+    }
+    badge.textContent = text; badge.style.opacity = '1';
+    clearTimeout(badgeTimer);
+    if (!stay) badgeTimer = setTimeout(() => (badge.style.opacity = '0'), 4000);
+  }
+
+  // ---- Client socket.io minimal (WebSocket) ----
+  function emit(ev, data, cb) {
+    if (!ws || ws.readyState !== 1) return;
+    if (cb) { const id = ++ackId; acks[id] = cb; ws.send('42' + id + JSON.stringify([ev, data])); }
+    else ws.send('42' + JSON.stringify([ev, data]));
+  }
+  function connect() {
+    if (!link || ws) return;
+    const u = new URL(link.server);
+    ws = new WebSocket((u.protocol === 'https:' ? 'wss://' : 'ws://') + u.host + '/socket.io/?EIO=4&transport=websocket');
+    ws.onmessage = (e) => {
+      const m = e.data;
+      if (typeof m !== 'string') return;
+      if (m[0] === '0') return ws.send('40');
+      if (m === '2') return ws.send('3');
+      if (m.startsWith('40')) return onConnect();
+      if (m.startsWith('43')) {
+        const i = m.indexOf('['), id = +m.slice(2, i);
+        if (acks[id]) { acks[id](...JSON.parse(m.slice(i))); delete acks[id]; }
+        return;
+      }
+      if (m.startsWith('42')) { try { const [ev, data] = JSON.parse(m.slice(m.indexOf('['))); onEvent(ev, data); } catch {} }
+    };
+    ws.onclose = () => { ws = null; connected = false; if (link) { setBadge('Salon Ciné : reconnexion…'); setTimeout(connect, 3000); } };
+  }
+  function disconnect() { if (ws) { ws.onclose = null; ws.close(); } ws = null; connected = false; }
+
+  function onConnect() {
+    const t0 = Date.now();
+    emit('time', 0, (srv) => { offset = srv - (t0 + Date.now()) / 2; });
+    emit('player-join', { code: link.code, cid: link.cid }, (r) => {
+      if (!r || !r.ok) return setBadge('Salon Ciné : ' + (r ? r.error : 'erreur de connexion'), true);
+      connected = true;
+      state = r.playback;
+      setBadge('Salon Ciné : synchronisé avec le salon ' + link.code + ' ✓');
+      apply();
+    });
+  }
+
+  // ---- Contrôle de la vidéo ----
+  function findVideo() {
+    let best = null;
+    for (const v of document.querySelectorAll('video')) {
+      if (v.readyState > 0 && (!best || v.videoWidth * v.videoHeight > best.videoWidth * best.videoHeight)) best = v;
+    }
+    return best;
+  }
+  const expected = () => (state.playing ? Math.max(0, state.t + (now() - state.at) / 1000) : state.t);
+  function seek(t) { if (NF) window.postMessage({ scSeek: t * 1000 }, '*'); else video.currentTime = t; }
+  function apply() {
+    if (!video || !state || !connected) return;
+    applyingUntil = Date.now() + 1500;
+    const t = expected(), go = state.playing && now() >= state.at - 300;
+    if (Math.abs(video.currentTime - t) > 1.5) seek(t);
+    if (go && video.paused) video.play().catch(() => setBadge('Salon Ciné : appuie sur lecture pour suivre le salon'));
+    if (!go && !video.paused) video.pause();
+  }
+  function report() {
+    if (!connected || Date.now() < applyingUntil || !state) return;
+    const playing = !video.paused, t = video.currentTime;
+    if (state.playing === playing && Math.abs(expected() - t) < 2) return;
+    state = { playing, t, at: now() };
+    emit('player-playback', { playing, t });
+  }
+  function attach(v) {
+    if (video === v) return;
+    video = v;
+    ['play', 'pause', 'seeked'].forEach((ev) => v.addEventListener(ev, report));
+    if (!link) setBadge('Salon Ciné : ouvre ton salon sur le site pour synchroniser', true);
+    connect();
+    apply();
+  }
+
+  function onEvent(ev, d) {
+    if (ev === 'playback') {
+      state = { playing: d.playing, t: d.t, at: d.at };
+      apply();
+      if (d.refused) setBadge("Salon Ciné : seul l'hôte contrôle la lecture");
+      else if (d.by) setBadge(`Salon Ciné : ${d.by} a mis ${d.playing ? 'lecture' : 'pause'}`);
+    } else if (ev === 'countdown') {
+      state = { playing: true, t: d.t, at: d.startAt };
+      if (video) { applyingUntil = Date.now() + 1e7; video.pause(); seek(d.t); }
+      clearTimeout(cdTimer);
+      const wait = Math.max(0, d.startAt - now());
+      setBadge(`Salon Ciné : départ dans ${Math.round(wait / 1000)} s…`);
+      cdTimer = setTimeout(() => { applyingUntil = 0; apply(); setBadge('Salon Ciné : c’est parti !'); }, wait + 100);
+    } else if (ev === 'current') {
+      state = d.playback;
+    }
+  }
+
+  setInterval(() => {
+    const v = findVideo();
+    if (v) attach(v);
+    // Petite correction si quelqu'un a pris du retard
+    if (video && connected && state && Date.now() > applyingUntil && state.playing && now() >= state.at + 1000 &&
+        (video.paused || Math.abs(video.currentTime - expected()) > 3)) apply();
+  }, 1000);
+
+  chrome.storage.local.get('link', (o) => { link = o.link || null; if (video) connect(); });
+  chrome.storage.onChanged.addListener((c) => {
+    if (!c.link) return;
+    link = c.link.newValue || null;
+    disconnect();
+    if (link && video) connect();
+  });
+})();
