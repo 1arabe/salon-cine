@@ -133,7 +133,16 @@ function toHome(msg) {
 }
 $('cancelSearch').addEventListener('click', () => { socket.emit('stop'); toHome(); });
 $('stopBtn').addEventListener('click', () => { socket.emit('stop'); toHome(); });
-$('nextBtn').addEventListener('click', () => { if (state === 'matched') { socket.emit('next'); startSearch(); } });
+// « Suivant » demande une confirmation (2e appui dans les 3 s) pour éviter les skips par erreur
+let nextArmed = 0, nextTimer = null;
+function disarmNext() { nextArmed = 0; clearTimeout(nextTimer); $('nextBtn').classList.remove('confirm'); $('nextTxt').textContent = 'Suivant'; }
+$('nextBtn').addEventListener('click', () => {
+  if (state !== 'matched') return;
+  if (Date.now() < nextArmed) { disarmNext(); socket.emit('next'); startSearch(); return; }
+  nextArmed = Date.now() + 3000;
+  $('nextBtn').classList.add('confirm'); $('nextTxt').textContent = 'Sûr ? Confirme';
+  clearTimeout(nextTimer); nextTimer = setTimeout(disarmNext, 3000);
+});
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state === 'matched' && !document.querySelector('dialog[open]')) $('nextBtn').click(); });
 
 let partner = null, video = null, playback = { playing: false, t: 0, at: 0 };
@@ -156,6 +165,7 @@ socket.on('partner-left', (reason) => {
   state = 'leaving';
 });
 function leaveMatchUi() {
+  disarmNext();
   voiceOff(true);
   partner = null; video = null;
   if (yt && yt.destroy) try { yt.destroy(); } catch {}

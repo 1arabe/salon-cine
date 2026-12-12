@@ -125,6 +125,9 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;paddin
 .round.on .slash{display:none}
 #reportBtn:hover,#blockBtn:hover{color:#ffb3b8;border-color:#6b2a33}
 .next{flex:1;min-height:52px;border-radius:16px;font-size:18px;font-weight:700;background:linear-gradient(135deg,var(--acc),#6e5ce6)}
+.next.confirm{background:linear-gradient(135deg,#e5484d,#c2363b);font-size:16px;white-space:nowrap}
+.next.confirm svg{display:none}
+.next.confirm:hover{background:linear-gradient(135deg,#f0595e,#e5484d)}
 .next:hover{background:linear-gradient(135deg,var(--acc2),var(--acc))}
 
 input[type=search]{background:var(--bg2);border:1px solid var(--line);color:var(--ink);border-radius:14px;padding:11px 14px;min-height:44px;font-size:16px;width:100%;-webkit-appearance:none;appearance:none}
