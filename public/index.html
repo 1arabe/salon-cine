@@ -54,6 +54,11 @@
       <label class="check"><input type="checkbox" id="adult"> J'ai <b>18 ans ou plus</b> et j'accepte les <button type="button" class="link" id="rulesBtn">règles de vybe</button></label>
       <button id="startBtn" class="big">Commencer</button>
       <div class="err" id="homeErr" role="alert"></div>
+      <div class="friends hide" id="friendsBox">
+        <div class="friendsHead"><b>Mes amis</b><span class="dim" id="friendsHint">Invite un ami en ligne pour regarder ensemble</span></div>
+        <div class="friendList" id="friendList"></div>
+        <div class="friendMsg" id="friendMsg" role="status"></div>
+      </div>
     </form>
   </section>
 
@@ -145,6 +150,13 @@
 </dialog>
 
 <!-- Signalement -->
+<dialog id="inviteDlg">
+  <form method="dialog">
+    <div class="inviteWho" id="inviteWho"></div>
+    <div class="row"><button value="yes">Rejoindre</button><button value="no" class="ghost">Refuser</button></div>
+  </form>
+</dialog>
+
 <dialog id="reportDlg">
   <form method="dialog">
     <h2>Signaler cette personne</h2>

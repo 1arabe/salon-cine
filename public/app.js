@@ -72,7 +72,7 @@ socket.on('online', (n) => { $('onlineCount').textContent = n.toLocaleString('fr
 function hello(cb) {
   socket.emit('hello', { cid: profile.cid, name: profile.name, color: profile.color, tags: [], blocked: profile.blocked, photo: profile.photo || null, adult: true }, (res) => {
     if (!res || res.error) { toHome(res ? res.error : 'Connexion impossible.'); return; }
-    ready = true; syncClock(); cb && cb();
+    ready = true; myPid = res.pid; syncClock(); refreshFriends(); cb && cb();
   });
 }
 $('startForm').addEventListener('submit', (e) => {
@@ -84,7 +84,10 @@ $('startForm').addEventListener('submit', (e) => {
   $('homeErr').textContent = '';
   hello(startSearch); // renvoie le profil à jour (pseudo, photo)
 });
-socket.on('connect', () => { if (ready || state !== 'home') { ready = false; hello(() => { if (state !== 'home') startSearch(); }); } });
+socket.on('connect', () => {
+  if (ready || state !== 'home') { ready = false; hello(() => { if (state !== 'home') startSearch(); }); }
+  else if (profile.name && store.get('vybe-adult', false)) hello(); // pour que tes amis puissent t'inviter depuis l'accueil
+});
 socket.on('disconnect', () => { if (state !== 'home') showBanner('Connexion perdue… reconnexion en cours.'); });
 socket.on('banned', (m) => toHome(m));
 socket.on('err', (m) => showBanner(m));
@@ -105,6 +108,7 @@ function toHome(msg) {
   $('searching').classList.add('hide'); $('chatroom').classList.add('hide'); $('home').classList.remove('hide');
   replay($('home'), 'viewIn');
   $('homeErr').textContent = msg || '';
+  refreshFriends();
 }
 $('cancelSearch').addEventListener('click', () => { socket.emit('stop'); toHome(); });
 $('stopBtn').addEventListener('click', () => { socket.emit('stop'); toHome(); });
@@ -136,15 +140,19 @@ $('nextBtn').addEventListener('click', () => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fsOn) { exitFs(); return; } if (e.key === 'Escape' && state === 'matched' && !document.querySelector('dialog[open]')) $('nextBtn').click(); });
 
 let partner = null, video = null, playback = { playing: false, t: 0, at: 0 };
-socket.on('matched', ({ partner: p, common, now: srv }) => {
+socket.on('matched', ({ partner: p, friends, now: srv }) => {
   offset = srv - Date.now();
+  if (state !== 'searching') leaveMatchUi();
   state = 'matched'; partner = p; video = null; playback = { playing: false, t: 0, at: now() };
+  $('home').classList.add('hide'); $('chatroom').classList.remove('hide');
   $('searching').classList.add('hide');
+  if ($('inviteDlg').open) $('inviteDlg').close();
+  $('friendMsg').textContent = ''; pendingInvite = null;
   $('chat').innerHTML = '';
   renderPartner(false);
   replay($('partner'), 'viewIn');
   startCooldown();
-  sys(`Tu parles maintenant avec ${p.name}. Dites bonjour !`);
+  sys(friends ? `Tu es avec ton ami ${p.name} ✦` : `Tu parles maintenant avec ${p.name}. Dites bonjour !`);
   renderStage(); renderNow();
   $('msg').focus();
 });
@@ -156,6 +164,7 @@ socket.on('partner-left', (reason) => {
   state = 'leaving';
 });
 function leaveMatchUi() {
+  friendReqSent = false;
   exitFs();
   disarmNext();
   voiceOff(true);
@@ -173,8 +182,94 @@ function renderPartner(voiceOn) {
   if (!partner) return;
   $('partner').innerHTML = `
     ${partner.photo ? `<img class="av big photo" alt="Photo de ${esc(partner.name)}" src="${esc(partner.photo)}" style="border-color:${esc(partner.color)}">` : `<span class="av big" style="background:${esc(partner.color)}">${esc(partner.name.slice(0, 1).toUpperCase())}</span>`}
-    <div class="pinfo"><b>${esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>`;
+    <div class="pinfo"><b>${esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
+    ${isFriend(partner.pid) ? '<span class="friendTag">Ami ✓</span>' : `<button type="button" class="addFriend" id="addFriend" ${friendReqSent ? 'disabled' : ''}>${friendReqSent ? 'Demande envoyée' : '+ Ajouter en ami'}</button>`}`;
 }
+
+// ---------- Amis ----------
+let myPid = null, friendReqSent = false, pendingInvite = null, friendStatus = {};
+profile.friends = Array.isArray(profile.friends) ? profile.friends : [];
+const isFriend = (pid) => !!pid && profile.friends.some((f) => f.pid === pid);
+$('partner').addEventListener('click', (e) => {
+  if (!e.target.closest('#addFriend') || state !== 'matched' || friendReqSent) return;
+  friendReqSent = true; socket.emit('friend-request'); renderPartner(false);
+  sys(`Demande d’ami envoyée à ${partner.name}.`);
+});
+socket.on('friend-request', ({ name }) => {
+  if (state !== 'matched') return;
+  const d = document.createElement('div'); d.className = 'sys friendAsk';
+  d.innerHTML = `<span>${esc(name)} veut t’ajouter en ami</span><div class="row"><button type="button" data-a="1">Accepter</button><button type="button" class="ghost" data-a="0">Refuser</button></div>`;
+  d.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    socket.emit('friend-answer', b.dataset.a === '1'); d.querySelector('.row').remove();
+    if (b.dataset.a !== '1') d.querySelector('span').textContent = 'Demande refusée.';
+  });
+  $('chat').append(d); $('chat').scrollTop = $('chat').scrollHeight;
+  fsShow(`${name} veut t’ajouter en ami (réponds dans le chat)`, 'sys');
+});
+socket.on('friend-added', (f) => {
+  profile.friends = profile.friends.filter((x) => x.pid !== f.pid);
+  profile.friends.push({ pid: f.pid, name: f.name, color: f.color, token: f.token });
+  profile.friends = profile.friends.slice(-100); save();
+  sys(`${f.name} et toi êtes maintenant amis ✦ Tu pourras l’inviter depuis l’accueil.`);
+  renderPartner(false); renderFriends();
+});
+socket.on('friend-declined', ({ name }) => sys(`${name} a refusé ta demande d’ami.`));
+
+function renderFriends() {
+  $('friendsBox').classList.toggle('hide', !profile.friends.length);
+  const order = { on: 0, busy: 1, off: 2 };
+  const list = [...profile.friends].sort((a, b) => (order[friendStatus[a.pid] || 'off'] - order[friendStatus[b.pid] || 'off']) || a.name.localeCompare(b.name));
+  $('friendList').innerHTML = list.map((f) => {
+    const st = friendStatus[f.pid] || 'off';
+    const label = { on: 'en ligne', busy: 'en train de regarder', off: 'hors ligne' }[st];
+    return `<div class="friend"><i class="dot ${st}"></i><span class="av small" style="background:${esc(f.color)}">${esc(f.name.slice(0, 1).toUpperCase())}</span>
+      <span class="fname"><b>${esc(f.name)}</b><small>${label}</small></span>
+      <button type="button" class="inviteBtn" data-pid="${esc(f.pid)}" ${st === 'off' ? 'disabled' : ''}>Inviter</button>
+      <button type="button" class="iconBtn rmFriend" data-rm="${esc(f.pid)}" aria-label="Retirer ${esc(f.name)} de mes amis" title="Retirer">✕</button></div>`;
+  }).join('');
+}
+function refreshFriends() {
+  renderFriends();
+  if (!ready || !profile.friends.length) return;
+  socket.emit('friends-status', profile.friends.map((f) => ({ pid: f.pid, token: f.token })), (res) => { friendStatus = res || {}; renderFriends(); });
+}
+setInterval(() => { if (state === 'home') refreshFriends(); }, 10000);
+renderFriends();
+$('friendList').addEventListener('click', (e) => {
+  const rm = e.target.closest('[data-rm]');
+  if (rm) {
+    const f = profile.friends.find((x) => x.pid === rm.dataset.rm);
+    if (f && confirm(`Retirer ${f.name} de tes amis ?`)) { profile.friends = profile.friends.filter((x) => x !== f); save(); renderFriends(); }
+    return;
+  }
+  const b = e.target.closest('.inviteBtn'); if (!b) return;
+  const f = profile.friends.find((x) => x.pid === b.dataset.pid); if (!f) return;
+  if (!profile.name || !$('adult').checked) { $('homeErr').textContent = 'Choisis un pseudo et coche la case 18 ans d’abord.'; return; }
+  store.set('vybe-adult', true);
+  const send = () => socket.emit('invite', { pid: f.pid, token: f.token }, (res) => {
+    if (!res || res.error) { $('friendMsg').textContent = res ? res.error : 'Erreur.'; return; }
+    pendingInvite = f.pid;
+    $('friendMsg').textContent = `Invitation envoyée à ${f.name}… dès qu’il accepte, vous serez ensemble.`;
+    setTimeout(() => { if (pendingInvite === f.pid && state === 'home') { pendingInvite = null; $('friendMsg').textContent = `${f.name} n’a pas répondu.`; } }, 60000);
+  });
+  ready ? send() : hello(send);
+});
+socket.on('invite-declined', ({ name }) => { pendingInvite = null; $('friendMsg').textContent = `${name} a refusé ton invitation.`; if (state !== 'home') showBanner(`${name} a refusé ton invitation.`, 3500); });
+let inviteFrom = null, inviteTimer = null;
+socket.on('invite', (f) => {
+  inviteFrom = f.pid;
+  $('inviteWho').innerHTML = `${f.photo ? `<img class="av big photo" alt="" src="${esc(f.photo)}" style="border-color:${esc(f.color)}">` : `<span class="av big" style="background:${esc(f.color)}">${esc(f.name.slice(0, 1).toUpperCase())}</span>`}
+    <div><b>${esc(f.name)}</b> t’invite à regarder YouTube ensemble${state === 'matched' ? '<br><span class="dim">Si tu acceptes, tu quittes la personne avec qui tu es.</span>' : ''}</div>`;
+  if (fsOn) exitFs();
+  if (!$('inviteDlg').open) $('inviteDlg').showModal();
+  clearTimeout(inviteTimer); inviteTimer = setTimeout(() => { if ($('inviteDlg').open) $('inviteDlg').close('no'); }, 60000);
+});
+$('inviteDlg').addEventListener('close', () => {
+  if (!inviteFrom) return;
+  socket.emit('invite-answer', { pid: inviteFrom, yes: $('inviteDlg').returnValue === 'yes' });
+  inviteFrom = null;
+});
 
 // ---------- Chat ----------
 function sys(text) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = text; $('chat').append(d); $('chat').scrollTop = $('chat').scrollHeight; fsShow(text, 'sys'); }

@@ -159,6 +159,28 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
 @keyframes rot{to{transform:rotate(360deg)}}
 .results:not(.hide),.pasteBar:not(.hide){animation:slideDown .22s ease}
 
+/* Amis */
+.friends{margin-top:10px;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.friendsHead{display:flex;flex-direction:column;gap:1px}.friendsHead span{font-size:13px}
+.friendList{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
+.friend{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 10px}
+.friend .dot{width:9px;height:9px;border-radius:50%;background:#55505f;flex:none}
+.friend .dot.on{background:var(--ok)}.friend .dot.busy{background:#ffb020}
+.av.small{width:30px;height:30px;font-size:13px}
+.fname{flex:1;display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.fname b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fname small{font-size:12px;color:var(--dim)}
+.inviteBtn{min-height:36px;padding:6px 12px;font-size:14px;border-radius:10px}
+.inviteBtn:disabled{background:var(--panel2);color:#6f6a7e;cursor:not-allowed}
+.rmFriend{width:32px;height:32px;min-height:32px;font-size:13px}
+.friendMsg{font-size:14px;color:var(--acc2);min-height:20px}
+.addFriend{margin-left:auto;min-height:34px;padding:5px 12px;font-size:13.5px;border-radius:10px;background:var(--accSoft);border:1px solid rgba(139,124,246,.5);color:#fff;white-space:nowrap}
+.addFriend:hover{background:rgba(139,124,246,.3)}
+.addFriend:disabled{opacity:.6;cursor:default}
+.friendTag{margin-left:auto;font-size:13px;color:var(--ok);font-weight:600;white-space:nowrap}
+#chat .friendAsk{background:var(--panel2);border:1px solid rgba(139,124,246,.45);border-radius:14px;padding:10px;color:var(--ink);display:flex;flex-direction:column;gap:8px;align-items:center}
+#chat .friendAsk .row button{min-height:36px;padding:6px 14px;font-size:14px}
+.inviteWho{display:flex;align-items:center;gap:14px;font-size:17px;line-height:1.35}
+
 /* Plein écran avec chat */
 .theater{position:relative;flex:none}
 .theater .stage{width:100%}
