@@ -98,7 +98,10 @@ const LINK = /\b((https?:\/\/|www\.)\S+|\S+\.(com|fr|net|org|io|gg|me|ly|xyz|ru|
 const cleanChat = (t) => t.replace(LINK, (m) => (/youtu\.?be/i.test(m) ? m : '[lien retiré]'));
 
 const online = () => io.engine.clientsCount;
-const publicUser = (u) => ({ name: u.name, color: u.color, tags: u.tags });
+const publicUser = (u) => ({ name: u.name, color: u.color, tags: u.tags, photo: u.photo });
+// Photo de profil : petite image JPEG/WebP en base64 (redimensionnée par le navigateur), rien d'autre
+const PHOTO = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const cleanPhoto = (p) => (typeof p === 'string' && p.length < 60000 && PHOTO.test(p) ? p : null);
 const partnerOf = (u) => (u && u.partner ? users.get(u.partner) : null);
 const isBanned = (cid) => { const t = bans.get(cid); if (!t) return false; if (Date.now() > t) { bans.delete(cid); return false; } return true; };
 
@@ -178,14 +181,16 @@ io.on('connection', (s) => {
   s.emit('online', online());
 
   s.on('hello', (d, cb) => {
-    if (typeof cb !== 'function' || u) return;
+    if (typeof cb !== 'function' || (u && (u.partner || waiting.includes(u.id)))) return;
     const cid = str(d && d.cid, 40) || s.id;
     if (isBanned(cid)) return cb({ error: 'Tu as été exclu temporairement après plusieurs signalements. Réessaie demain.' });
     if (!(d && d.adult === true)) return cb({ error: 'vybe est réservé aux personnes de 18 ans et plus.' });
     const name = str(d.name, 20) || 'Inconnu';
     const tags = Array.isArray(d.tags) ? [...new Set(d.tags.map((t) => str(t, 20).toLowerCase()).filter(Boolean))].slice(0, 5) : [];
     const blocked = new Set(Array.isArray(d.blocked) ? d.blocked.slice(0, 200).map((x) => str(x, 40)) : []);
-    u = { id: s.id, cid, name, color: COLORS.includes(d.color) ? d.color : COLORS[0], tags, blocked, partner: null, pair: null, last: null, voice: false, searchingSince: 0 };
+    u = { id: s.id, cid, name, color: COLORS.includes(d.color) ? d.color : COLORS[0], tags, blocked, photo: cleanPhoto(d.photo), partner: null, pair: null, last: null, voice: false, searchingSince: 0 };
+    const old = users.get(s.id);
+    if (old) { u.last = old.last; old.blocked.forEach((c) => u.blocked.add(c)); }
     users.set(s.id, u);
     cb({ ok: true, online: online() });
   });
