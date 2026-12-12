@@ -1,0 +1,9 @@
+Logos officiels des plateformes (facultatif)
+
+Dépose ici les logos officiels, au format PNG (fond transparent de préférence),
+avec exactement ces noms :
+  youtube.png  netflix.png  disney.png  prime.png  max.png  crunchyroll.png  adn.png
+
+Ils remplacent automatiquement les lettres de couleur dans les onglets et sur la page
+de connexion. Prends-les sur les pages « marque / presse » officielles de chaque
+plateforme et respecte leurs règles d'utilisation.
