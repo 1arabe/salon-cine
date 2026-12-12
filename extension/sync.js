@@ -22,6 +22,49 @@
     if (!stay) badgeTimer = setTimeout(() => (badge.style.opacity = '0'), 4000);
   }
 
+  // ---- Panneau du salon à droite de la vidéo (chat, vocal, membres) ----
+  let panel = null, panelStyle = null, panelTab = null, panelOpen = true;
+  const W = 360;
+  function wantPanel() {
+    if (window.top !== window || !link || !document.body) return false;
+    if (/(^|\.)amazon\./.test(location.hostname) && !/\/gp\/video|\/Amazon-Video/i.test(location.pathname)) return false;
+    return true;
+  }
+  function panelUrl() {
+    const q = new URLSearchParams({ salon: link.code, cid: link.cid, name: link.name || 'Invité', color: link.color || '', pass: link.password || '', embed: '1' });
+    return chrome.runtime.getURL('panel.html') + '#' + encodeURIComponent(link.server + '/?' + q);
+  }
+  function layout() {
+    panelStyle.textContent = panelOpen
+      ? `body{transform:translateZ(0)!important;width:calc(100vw - ${W}px)!important;height:100vh!important;overflow:hidden!important}`
+      : '';
+    panel.style.transform = panelOpen ? 'none' : `translateX(${W}px)`;
+    panelTab.textContent = panelOpen ? '›' : '‹';
+    panelTab.title = panelOpen ? 'Cacher le salon' : 'Afficher le salon';
+    window.dispatchEvent(new Event('resize'));
+  }
+  function injectPanel() {
+    if (!wantPanel()) return;
+    if (panel) {
+      const url = panelUrl();
+      if (panel.dataset.url !== url) { panel.dataset.url = url; panel.querySelector('iframe').src = url; }
+      return;
+    }
+    panelStyle = document.createElement('style');
+    document.documentElement.appendChild(panelStyle);
+    panel = document.createElement('div');
+    panel.dataset.url = panelUrl();
+    panel.style.cssText = `position:fixed;top:0;right:0;width:${W}px;height:100vh;z-index:2147483646;background:#0b0a10;border-left:1px solid #262232;transition:transform .2s`;
+    const f = document.createElement('iframe');
+    f.src = panel.dataset.url; f.allow = 'microphone; autoplay; clipboard-write';
+    f.style.cssText = 'width:100%;height:100%;border:0;display:block';
+    panelTab = document.createElement('button');
+    panelTab.style.cssText = 'position:absolute;left:-30px;top:50%;transform:translateY(-50%);width:30px;height:64px;border:1px solid #262232;border-right:0;border-radius:12px 0 0 12px;background:#15131d;color:#ecebf2;font:700 18px system-ui;cursor:pointer;padding:0';
+    panelTab.onclick = () => { panelOpen = !panelOpen; layout(); };
+    panel.append(f, panelTab);
+    document.documentElement.appendChild(panel);
+    layout();
+  }
   // ---- Client socket.io minimal (WebSocket) ----
   function emit(ev, data, cb) {
     if (!ws || ws.readyState !== 1) return;
@@ -121,11 +164,13 @@
         (video.paused || Math.abs(video.currentTime - expected()) > 3)) apply();
   }, 1000);
 
-  chrome.storage.local.get('link', (o) => { link = o.link || null; if (video) connect(); });
+  chrome.storage.local.get('link', (o) => { link = o.link || null; if (video) connect(); injectPanel(); });
+  setInterval(injectPanel, 2000);
   chrome.storage.onChanged.addListener((c) => {
     if (!c.link) return;
     link = c.link.newValue || null;
     disconnect();
+    injectPanel();
     if (link && video) connect();
   });
 })();
