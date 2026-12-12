@@ -81,6 +81,8 @@ const socket = NO_SERVER ? { on() {}, emit() {}, connect() {}, connected: false 
 const SERVER_HELP = location.protocol === 'file:'
   ? "Le serveur n'est pas lancé : tu as ouvert index.html directement. Ferme cette page et double-clique sur « lancer-windows.bat » (Windows) ou « lancer-mac.command » (Mac)."
   : 'Impossible de joindre le serveur. Vérifie que la fenêtre du serveur est ouverte, puis recharge la page.';
+// Rejoue une animation d'entrée sur un élément
+function replay(el, cls) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 const homeErr = (t) => { $('homeErr').textContent = t || ''; };
 if (NO_SERVER) { $('noServer').classList.remove('hide'); $('publicRooms').innerHTML = ''; ['createBtn', 'joinBtn', 'refreshBtn'].forEach((id) => ($(id).disabled = true)); }
 
@@ -151,8 +153,8 @@ function renderRooms() {
   const list = lastRooms.filter((r) => (filterCat === 'tout' || r.category === filterCat) &&
     (!q || (r.name + ' ' + (r.watching || '')).toLowerCase().includes(q)));
   const person = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>';
-  $('publicRooms').innerHTML = list.length ? list.map((r) => `
-    <button class="roomCard" data-code="${esc(r.code)}" data-locked="${r.locked}" style="--art:${ART[r.category] || ART.films}">
+  $('publicRooms').innerHTML = list.length ? list.map((r, i) => `
+    <button class="roomCard" data-code="${esc(r.code)}" data-locked="${r.locked}" style="--i:${i};--art:${ART[r.category] || ART.films}">
       <span class="badges"><span class="pill live">● LIVE</span><span class="pill">${person}${r.count}/${r.max}</span>${r.locked ? '<span class="pill">Mot de passe</span>' : ''}</span>
       <b>${esc(r.name)}</b>
       <span class="meta">${esc(catName(r.category))} · ${r.watching ? esc(r.watching) : 'choisit une vidéo…'}</span>
@@ -163,7 +165,10 @@ function renderRooms() {
 }
 function loadRooms() {
   if (S || NO_SERVER || !socket.connected) return;
-  socket.emit('list', (rooms) => { lastRooms = rooms; renderRooms(); });
+  socket.emit('list', (rooms) => {
+    if (JSON.stringify(rooms) === JSON.stringify(lastRooms) && $('publicRooms').querySelector('.roomCard, .empty2')) return; // rien de nouveau : pas d'animation inutile
+    lastRooms = rooms; renderRooms();
+  });
 }
 // Navigation de la barre latérale
 document.querySelector('.nav').addEventListener('click', (e) => {
@@ -199,7 +204,7 @@ function enterRoom(res, password) {
   session = { code: S.code, password: password || '' };
   try { if (!EMBED) sessionStorage.setItem('sc-session', JSON.stringify(session)); } catch {}
   if (!EMBED) history.replaceState(null, '', '?salon=' + S.code);
-  $('home').classList.add('hide'); $('room').classList.remove('hide');
+  $('home').classList.add('hide'); $('room').classList.remove('hide'); replay($('room'), 'viewIn');
   $('chat').innerHTML = '';
   S.chat.forEach(addChat);
   hideBanner();
@@ -214,7 +219,7 @@ function toHome(msg) {
   }
   S = null; session = null;
   history.replaceState(null, '', location.pathname);
-  $('room').classList.add('hide'); $('home').classList.remove('hide');
+  $('room').classList.add('hide'); $('home').classList.remove('hide'); replay($('home'), 'viewIn');
   $('stage').innerHTML = '';
   homeErr(msg || '');
   loadRooms();
@@ -594,8 +599,8 @@ socket.on('countdown', ({ startAt, t, by }) => {
   clearInterval(cdTimer);
   cdTimer = setInterval(() => {
     const left = Math.ceil((startAt - now()) / 1000);
-    if (left > 0) { $('ovNum').textContent = left; return; }
-    $('ovNum').textContent = '▶';
+    if (left > 0) { if ($('ovNum').textContent !== String(left)) { $('ovNum').textContent = left; replay($('ovNum'), 'tick'); } return; }
+    $('ovNum').textContent = '▶'; replay($('ovNum'), 'tick');
     $('ovTxt').textContent = ext ? 'Appuie sur LECTURE maintenant !' : 'C’est parti !';
     clearInterval(cdTimer);
     if (!ext) { applyingUntil = 0; applyPlayback(); }
@@ -605,7 +610,7 @@ socket.on('countdown', ({ startAt, t, by }) => {
 
 // ---------- Réactions ----------
 $('reactBar').innerHTML = REACTIONS.map((r) => `<button type="button" data-r="${r}" aria-label="Réaction ${r}">${r}</button>`).join('');
-$('reactBar').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) socket.emit('react', b.dataset.r); });
+$('reactBar').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) { replay(b, 'pop'); socket.emit('react', b.dataset.r); } });
 socket.on('react', ({ e, name, color }) => {
   const box = document.getElementById('floaters'); if (!box) return;
   const f = document.createElement('div');

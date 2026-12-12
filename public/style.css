@@ -222,3 +222,53 @@ body.embed .room{grid-template-columns:1fr!important;min-height:0}
 body.embed .panel{position:static!important;height:100vh!important;border:0!important}
 body.embed #chat{max-height:none!important;min-height:0!important}
 .embedErr{padding:20px;color:#ecebf2;font:15px/1.5 Outfit,system-ui,sans-serif}
+
+/* ============ Animations ============ */
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.08)}100%{opacity:1;transform:scale(1)}}
+@keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}70%{box-shadow:0 0 0 8px rgba(229,72,77,0)}100%{box-shadow:0 0 0 0 rgba(229,72,77,0)}}
+@keyframes talkRing{0%{box-shadow:0 0 0 0 rgba(63,191,127,.75)}100%{box-shadow:0 0 0 8px rgba(63,191,127,0)}}
+@keyframes drift{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+@keyframes sheen{to{background-position:200% 0}}
+@keyframes slideDown{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes bump{50%{transform:scale(1.3)}}
+.viewIn{animation:fadeIn .35s ease}
+.hero h1,.hero>p{animation:fadeUp .6s cubic-bezier(.2,.7,.2,1) backwards}
+.hero>p{animation-delay:.12s}
+.hero h1 em{background:linear-gradient(90deg,var(--acc2) 0%,#e2dcff 50%,var(--acc2) 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 6s linear infinite}
+.hero::after{animation:drift 9s ease-in-out infinite}
+.nav a{transition:background .2s,color .2s,transform .2s}.nav a:hover{transform:translateX(3px)}
+button,.btn{transition:background .15s,border-color .15s,transform .12s,box-shadow .2s}
+button:active,.btn:active{transform:scale(.96)}
+.chips button:hover{transform:translateY(-1px)}
+.liveDot,.pill.live{animation:livePulse 1.8s infinite}
+.roomCard{animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i,0) * 70ms);transition:transform .25s cubic-bezier(.2,.7,.2,1),border-color .25s,box-shadow .25s}
+.roomCard:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(0,0,0,.45),0 0 0 1px rgba(139,124,246,.35)}
+.roomCard .play{transition:transform .25s}.roomCard:hover .play{transform:scale(1.1)}
+.roomCard .glyph{transition:transform .6s cubic-bezier(.2,.7,.2,1),opacity .3s}.roomCard:hover .glyph{transform:rotate(-8deg) scale(1.08);opacity:.26}
+.startGrid .card{animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) backwards}
+.startGrid .card:nth-child(2){animation-delay:.08s}.startGrid .card:nth-child(3){animation-delay:.16s}
+.card{transition:border-color .2s}.card:focus-within{border-color:#3a3448}
+.colors button:hover{transform:scale(1.12)}
+.stage{animation:fadeIn .4s}
+.tab:hover{transform:translateY(-2px)}
+.tab[aria-selected=true] .ico{animation:popIn .35s}
+.gate,.pick,.queueBox{animation:fadeUp .4s cubic-bezier(.2,.7,.2,1) backwards}
+#queue li{animation:fadeUp .3s backwards}
+.msg{animation:fadeUp .3s cubic-bezier(.2,.7,.2,1) backwards}
+#chat .sys{animation:fadeIn .4s}
+.avRow .av,.stack .av{animation:popIn .35s backwards}
+.avRow .av:nth-child(2){animation-delay:.04s}.avRow .av:nth-child(3){animation-delay:.08s}.avRow .av:nth-child(4){animation-delay:.12s}.avRow .av:nth-child(n+5){animation-delay:.16s}
+.av.speaking,.speaking .av{animation:talkRing 1s infinite!important}
+.round:hover{transform:translateY(-2px)}
+.round.on{animation:talkRing 1.6s infinite}
+.reactBar button:hover{transform:translateY(-3px) scale(1.08)}
+.reactBar button.pop{animation:bump .3s}
+.emojiPop:not(.hide),.membersBox:not(.hide),.banner:not(.hide),#recBar:not(.hide){animation:slideDown .22s ease}
+.emojiPop button:hover{transform:scale(1.2)}
+.send:hover{transform:rotate(-12deg) scale(1.05)}
+dialog[open]{animation:popIn .25s}dialog[open]::backdrop{animation:fadeIn .25s}
+#overlay:not(.hide){animation:fadeIn .2s}
+#ovNum.tick{animation:popIn .45s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after,.av.speaking,.speaking .av{animation:none!important;transition:none!important}}
