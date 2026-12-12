@@ -22,6 +22,24 @@ const SVC = {
 const TABS = ['youtube', 'netflix', 'disney', 'prime', 'max', 'crunchyroll', 'adn', 'fichier', 'autre'];
 const STREAMING = ['netflix', 'disney', 'prime', 'max', 'crunchyroll', 'adn'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
+const CATS = [['tout', 'Tout'], ['films', 'Films'], ['series', 'Séries'], ['anime', 'Anime'], ['musique', 'Musique'], ['gaming', 'Gaming'], ['talk', 'Discussion']];
+const ART = {
+  films: 'radial-gradient(90% 90% at 80% 20%,#3a2a55 0%,transparent 60%),linear-gradient(135deg,#1a1626,#2b2140 60%,#151220)',
+  series: 'radial-gradient(80% 90% at 20% 20%,#2b3a5a 0%,transparent 60%),linear-gradient(135deg,#131826,#232c45 60%,#12141f)',
+  anime: 'radial-gradient(90% 80% at 75% 25%,#4a2a50 0%,transparent 60%),linear-gradient(135deg,#1b1424,#33203f 60%,#160f1d)',
+  musique: 'radial-gradient(90% 90% at 30% 80%,#3b2552 0%,transparent 60%),linear-gradient(135deg,#17131f,#2a1d3b 60%,#120e19)',
+  gaming: 'radial-gradient(80% 80% at 70% 70%,#203a4d 0%,transparent 60%),linear-gradient(135deg,#10161d,#1c2b3a 60%,#0e131a)',
+  talk: 'radial-gradient(80% 80% at 50% 30%,#4a2640 0%,transparent 60%),linear-gradient(135deg,#1a1118,#30182a 60%,#150d13)',
+};
+const GLYPH = {
+  films: '<path d="M4 6h16v12H4z"/><path d="M4 10h16M8 6v4M12 6v4M16 6v4"/>',
+  series: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 21h6M8 3l4 3 4-3"/>',
+  anime: '<path d="M12 3l2.6 5.6L20 10l-4.2 3.8L17 20l-5-3-5 3 1.2-6.2L4 10l5.4-1.4z"/>',
+  musique: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  gaming: '<path d="M6 9h12a3 3 0 0 1 3 3l-1 5a2 2 0 0 1-3.5 1L15 16H9l-1.5 2A2 2 0 0 1 4 17l-1-5a3 3 0 0 1 3-3z"/><path d="M8 11v3M6.5 12.5h3"/>',
+  talk: '<path d="M4 5h16v11H9l-5 4z"/>',
+};
+const catName = (k) => (CATS.find((c) => c[0] === k) || ['', 'Salon'])[1];
 const COLORS = ['#ff5a3c', '#ffb020', '#4fd18b', '#3cc8ff', '#8c7bff', '#ff6fb5', '#f4f4f4'];
 
 // ---------- Profil ----------
@@ -81,7 +99,7 @@ $('createForm').addEventListener('submit', (e) => {
   if (needName()) return;
   homeErr('Création…');
   ask('create', {
-    profile, name: $('roomName').value, isPublic: $('isPublic').checked,
+    profile, name: $('roomName').value, isPublic: $('isPublic').checked, category: newCat,
     password: $('roomPass').value, control: $('allControl').checked ? 'all' : 'host',
   }, (res) => enterRoom(res, $('roomPass').value.trim()));
 });
@@ -99,18 +117,41 @@ function join(code, password) {
   });
 }
 
+// Catégories : filtre de l'accueil et choix à la création
+let filterCat = 'tout', newCat = 'films', lastRooms = [];
+function renderCats() {
+  $('cats').innerHTML = CATS.map(([k, n]) => `<button type="button" data-c="${k}" aria-pressed="${k === filterCat}">${n}</button>`).join('');
+  $('roomCat').innerHTML = CATS.slice(1).map(([k, n]) => `<button type="button" data-c="${k}" aria-pressed="${k === newCat}">${n}</button>`).join('');
+}
+renderCats();
+$('cats').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (!b) return; filterCat = b.dataset.c; renderCats(); renderRooms(); });
+$('roomCat').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (!b) return; newCat = b.dataset.c; renderCats(); });
+$('search').addEventListener('input', renderRooms);
+
+function renderRooms() {
+  const q = $('search').value.trim().toLowerCase();
+  const list = lastRooms.filter((r) => (filterCat === 'tout' || r.category === filterCat) &&
+    (!q || (r.name + ' ' + (r.watching || '')).toLowerCase().includes(q)));
+  const person = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>';
+  $('publicRooms').innerHTML = list.length ? list.map((r) => `
+    <button class="roomCard" data-code="${esc(r.code)}" data-locked="${r.locked}" style="--art:${ART[r.category] || ART.films}">
+      <span class="badges"><span class="pill live">● LIVE</span><span class="pill">${person}${r.count}/${r.max}</span>${r.locked ? '<span class="pill">Mot de passe</span>' : ''}</span>
+      <b>${esc(r.name)}</b>
+      <span class="meta">${esc(catName(r.category))} · ${r.watching ? esc(r.watching) : 'choisit une vidéo…'}</span>
+      <span class="play"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span>
+      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">${GLYPH[r.category] || GLYPH.films}</svg>
+    </button>`).join('')
+    : `<div class="empty2">${lastRooms.length ? 'Aucun salon ne correspond.' : 'Aucun salon public pour l’instant. Crée le premier et coche « Public ».'}</div>`;
+}
 function loadRooms() {
   if (S || NO_SERVER || !socket.connected) return;
-  socket.emit('list', (rooms) => {
-    $('publicRooms').innerHTML = rooms.length ? rooms.map((r) => `
-      <button class="roomCard" data-code="${esc(r.code)}" data-locked="${r.locked}" style="--k:${(SVC[r.kind] || SVC.autre).color}">
-        <b>${esc(r.name)}</b>
-        <span class="dim">${r.watching ? 'Regarde : ' + esc(r.watching) : 'Choisit une vidéo…'}</span>
-        <span class="meta"><span>${r.count}/${r.max} personnes</span><span>${r.locked ? 'Mot de passe' : 'Ouvert'}</span></span>
-      </button>`).join('')
-      : '<p class="dim">Aucun salon public pour l’instant. Crée le premier et coche « Public ».</p>';
-  });
+  socket.emit('list', (rooms) => { lastRooms = rooms; renderRooms(); });
 }
+// Navigation de la barre latérale
+document.querySelector('.nav').addEventListener('click', (e) => {
+  const a = e.target.closest('a'); if (!a || !a.getAttribute('href').startsWith('#')) return;
+  document.querySelectorAll('.nav a').forEach((x) => x.classList.toggle('on', x === a));
+});
 $('publicRooms').addEventListener('click', (e) => {
   const b = e.target.closest('.roomCard'); if (!b) return;
   $('code').value = b.dataset.code;
@@ -182,6 +223,7 @@ function renderHeader() {
   $('roomCode').textContent = S.code;
   $('roomMeta').textContent = `${S.isPublic ? 'Public' : 'Privé'}${S.hasPassword ? ' · mot de passe' : ''} · ${S.control === 'all' ? 'tout le monde contrôle' : "l'hôte contrôle"}`;
   $('settingsBtn').classList.toggle('hide', !isHost());
+  $('panelTitle').textContent = S.name;
 }
 $('copyBtn').addEventListener('click', async () => {
   const link = location.origin + '/?salon=' + S.code;
@@ -213,8 +255,12 @@ $('reportDlg').addEventListener('close', () => {
 let memberTarget = null;
 function renderMembers() {
   $('count').textContent = `${S.members.length}/${S.max}`;
+  $('panelMeta').textContent = `${S.members.length} membre${S.members.length > 1 ? 's' : ''} · ${S.isPublic ? 'Public' : 'Privé'}`;
+  const av = (m) => `<span class="av${speaking.has(m.id) ? ' speaking' : ''}" data-mid="${esc(m.id)}" style="background:${esc(m.color)}" title="${esc(m.name)}">${esc(m.name.slice(0, 1).toUpperCase())}</span>`;
+  $('panelAvs').innerHTML = S.members.slice(0, 3).map(av).join('');
+  $('avRow').innerHTML = S.members.slice(0, 7).map(av).join('') + (S.members.length > 7 ? `<span class="av more">+${S.members.length - 7}</span>` : '');
   const needReady = S.current && S.current.kind === 'stream';
-  $('members').innerHTML = S.members.map((m) => `<li data-id="${esc(m.id)}" class="${isHost() && m.id !== S.you ? 'click' : ''}${speaking.has(m.id) ? ' speaking' : ''}" ${isHost() && m.id !== S.you ? 'tabindex="0" role="button"' : ''}>
+  $('members').innerHTML = S.members.map((m) => `<li data-id="${esc(m.id)}" data-mid="${esc(m.id)}" class="${isHost() && m.id !== S.you ? 'click' : ''}${speaking.has(m.id) ? ' speaking' : ''}" ${isHost() && m.id !== S.you ? 'tabindex="0" role="button"' : ''}>
       <span class="av" style="background:${esc(m.color)}">${esc(m.name.slice(0, 1).toUpperCase())}</span>
       <span>${esc(m.name)}</span>
       ${m.id === S.host ? '<span class="tag">hôte</span>' : ''}
@@ -549,15 +595,24 @@ socket.on('react', ({ e, name, color }) => {
 function addChat(m) {
   const d = document.createElement('div');
   if (m.sys) { d.className = 'sys'; d.textContent = m.text; }
-  else if (m.voice) {
-    const b = document.createElement('b'); b.textContent = m.name + ' : '; b.style.color = m.color || '#ffb199';
-    const au = document.createElement('audio'); au.controls = true; au.preload = 'metadata';
-    au.src = URL.createObjectURL(new Blob([m.audio], { type: m.mime }));
-    const sm = document.createElement('small'); sm.className = 'dim'; sm.textContent = ` message vocal · ${fmt(m.dur)}`;
-    d.className = 'vmsg'; d.append(b, sm, au);
-  } else {
-    const b = document.createElement('b'); b.textContent = m.name + ' : '; b.style.color = m.color || '#ffb199';
-    d.append(b, document.createTextNode(m.text));
+  else {
+    d.className = 'msg';
+    const av = document.createElement('span'); av.className = 'av'; av.style.background = m.color || '#8b7cf6';
+    av.textContent = (m.name || '?').slice(0, 1).toUpperCase();
+    const body = document.createElement('div');
+    const who = document.createElement('div'); who.className = 'who';
+    const b = document.createElement('b'); b.textContent = m.name; b.style.color = m.color || '#a99cff';
+    const tm = document.createElement('time'); tm.textContent = new Date(m.ts || Date.now()).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    who.append(b, tm); body.append(who);
+    if (m.voice) {
+      const sm = document.createElement('div'); sm.className = 'txt dim'; sm.textContent = `Message vocal · ${fmt(m.dur)}`;
+      const au = document.createElement('audio'); au.controls = true; au.preload = 'metadata';
+      au.src = URL.createObjectURL(new Blob([m.audio], { type: m.mime }));
+      body.append(sm, au);
+    } else {
+      const t = document.createElement('div'); t.className = 'txt'; t.textContent = m.text; body.append(t);
+    }
+    d.append(av, body);
   }
   $('chat').append(d); $('chat').scrollTop = $('chat').scrollHeight;
 }
@@ -632,7 +687,7 @@ setInterval(() => {
     an.getByteTimeDomainData(buf);
     let sum = 0; for (const v of buf) sum += (v - 128) ** 2;
     const on = Math.sqrt(sum / buf.length) > 6 && !(id === S.you && muted);
-    if (on !== speaking.has(id)) { on ? speaking.add(id) : speaking.delete(id); const li = document.querySelector(`#members li[data-id="${CSS.escape(id)}"]`); if (li) li.classList.toggle('speaking', on); }
+    if (on !== speaking.has(id)) { on ? speaking.add(id) : speaking.delete(id); document.querySelectorAll(`[data-mid="${CSS.escape(id)}"]`).forEach((el) => el.classList.toggle('speaking', on)); }
   }
 }, 150);
 
@@ -643,7 +698,7 @@ function peer(id) {
   const audio = new Audio(); audio.autoplay = true;
   const p = { pc, audio, pending: [] };
   pc.onicecandidate = (e) => e.candidate && socket.emit('signal', { to: id, data: { candidate: e.candidate } });
-  pc.ontrack = (e) => { audio.srcObject = e.streams[0]; audio.play().catch(() => {}); watchLevel(e.streams[0], id); };
+  pc.ontrack = (e) => { audio.muted = deaf; audio.srcObject = e.streams[0]; audio.play().catch(() => {}); watchLevel(e.streams[0], id); };
   pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) dropPeer(id); };
   peers.set(id, p);
   return p;
@@ -686,8 +741,9 @@ async function voiceJoin() {
   watchLevel(localStream, S.you);
   if (actx && actx.state === 'suspended') actx.resume();
   socket.emit('voice-join');
-  $('voiceBtn').textContent = 'Quitter le chat vocal'; $('voiceBtn').classList.add('on');
-  $('muteBtn').classList.remove('hide'); $('muteBtn').textContent = 'Couper mon micro';
+  $('voiceBtn').classList.add('on'); $('voiceBtn').title = 'Quitter le chat vocal'; $('voiceBtn').setAttribute('aria-label', 'Quitter le chat vocal');
+  $('muteBtn').disabled = false; $('muteBtn').classList.remove('cut');
+  peers.forEach((p) => (p.audio.muted = deaf));
 }
 function voiceLeave(silent) {
   if (!localStream) return;
@@ -695,8 +751,8 @@ function voiceLeave(silent) {
   [...peers.keys()].forEach(dropPeer);
   localStream.getTracks().forEach((t) => t.stop()); localStream = null;
   meters.clear(); speaking.clear();
-  $('voiceBtn').textContent = 'Rejoindre le chat vocal'; $('voiceBtn').classList.remove('on');
-  $('muteBtn').classList.add('hide');
+  $('voiceBtn').classList.remove('on'); $('voiceBtn').title = 'Rejoindre le chat vocal'; $('voiceBtn').setAttribute('aria-label', 'Rejoindre le chat vocal');
+  $('muteBtn').disabled = true; $('muteBtn').classList.remove('cut');
 }
 $('voiceBtn').addEventListener('click', () => (localStream ? voiceLeave() : voiceJoin()));
 $('muteBtn').addEventListener('click', () => {
@@ -704,7 +760,27 @@ $('muteBtn').addEventListener('click', () => {
   muted = !muted;
   localStream.getAudioTracks().forEach((t) => (t.enabled = !muted));
   socket.emit('voice-mute', muted);
-  $('muteBtn').textContent = muted ? 'Réactiver mon micro' : 'Couper mon micro';
+  $('muteBtn').classList.toggle('cut', muted);
+  $('muteBtn').title = muted ? 'Réactiver mon micro' : 'Couper mon micro';
+});
+// Couper le son des autres, émojis, liste des membres
+let deaf = false;
+$('deafBtn').addEventListener('click', () => {
+  deaf = !deaf;
+  peers.forEach((p) => (p.audio.muted = deaf));
+  $('deafBtn').classList.toggle('cut', deaf);
+  $('deafBtn').title = deaf ? 'Remettre le son des autres' : 'Couper le son des autres';
+});
+const EMOJIS = ['😂', '🤣', '😍', '🥰', '😭', '😮', '😱', '🤔', '😎', '🙄', '😴', '🤡', '🔥', '💀', '👀', '👏', '🙏', '💜', '❤️', '💯', '🍿', '🎬', '✨', '👍'];
+$('emojiPop').innerHTML = EMOJIS.map((e) => `<button type="button" data-e="${e}" aria-label="${e}">${e}</button>`).join('');
+$('emojiBtn').addEventListener('click', () => { $('emojiPop').classList.toggle('hide'); $('emojiBtn').classList.toggle('active', !$('emojiPop').classList.contains('hide')); });
+$('emojiPop').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-e]'); if (!b) return;
+  const i = $('msg'); i.value += b.dataset.e; i.focus();
+});
+$('peopleBtn').addEventListener('click', () => {
+  const box = $('membersBox'); box.classList.toggle('hide');
+  $('peopleBtn').classList.toggle('active', !box.classList.contains('hide'));
 });
 
 // ---------- Bandeau ----------
