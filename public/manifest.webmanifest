@@ -1,7 +1,7 @@
 {
   "name": "vybe",
   "short_name": "vybe",
-  "description": "Regardez YouTube, Netflix, Disney+, Prime, Max et des animés ensemble.",
+  "description": "Regarde YouTube avec un inconnu, au hasard. Chat écrit et vocal.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#110c12",
