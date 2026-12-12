@@ -9,6 +9,7 @@ const { Server } = require('socket.io');
 const PORT = process.env.PORT || 3000;
 const REPORTS_TO_BAN = 3;            // signalements de personnes différentes avant exclusion
 const BAN_MS = 24 * 3600 * 1000;     // durée de l'exclusion
+const SKIP_COOLDOWN = 5000;          // délai avant de pouvoir passer à quelqu'un d'autre
 
 const app = express();
 const server = http.createServer(app);
@@ -126,7 +127,7 @@ function tryMatch(u) {
   if (best < 0) return false;
   const o = users.get(waiting.splice(best, 1)[0]);
   const pairId = 'p' + ++pairSeq;
-  const pair = { a: u.id, b: o.id, video: null, playback: { playing: false, t: 0, at: Date.now() }, lastCd: 0 };
+  const pair = { a: u.id, b: o.id, video: null, playback: { playing: false, t: 0, at: Date.now() }, lastCd: 0, startedAt: Date.now() };
   pairs.set(pairId, pair);
   for (const [x, y] of [[u, o], [o, u]]) {
     x.partner = y.id; x.pair = pairId; x.voice = false;
@@ -200,6 +201,8 @@ io.on('connection', (s) => {
   s.on('search', () => { if (u) search(u); });
   s.on('next', () => {
     if (!u || Date.now() - lastNext < 1200) return;
+    const p = pairOf();
+    if (p && Date.now() - p.startedAt < SKIP_COOLDOWN - 500) return s.emit('next-wait'); // petite marge pour le réseau
     lastNext = Date.now();
     endPair(u, 'next');
     search(u);
