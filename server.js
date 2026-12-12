@@ -193,6 +193,14 @@ io.on('connection', (s) => {
     room = r;
     s.join(r.code);
     r.members.set(s.id, { id: s.id, cid: p.cid, name: p.name, color: p.color, ready: false, voice: false, muted: false, ext: (r.players.get(p.cid) || 0) > 0 });
+    // Même personne ouverte ailleurs (ex. panneau à côté de Netflix) : la nouvelle fenêtre remplace l'ancienne
+    for (const [sid, x] of r.members) {
+      if (sid === s.id || x.cid !== p.cid) continue;
+      r.members.delete(sid);
+      if (x.voice) io.to(r.code).emit('voice-gone', sid);
+      io.to(sid).emit('kicked', 'Ton salon est maintenant ouvert dans le panneau Salon Ciné, à côté de ta vidéo.');
+      io.sockets.sockets.get(sid)?.disconnect(true);
+    }
     if (!r.hostCid || !hostSid(r)) r.hostCid = p.cid;
     sendMembers(r);
     sysMsg(r, `${p.name} a rejoint le salon`);
