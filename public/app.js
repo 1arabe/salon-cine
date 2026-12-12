@@ -59,6 +59,34 @@ $('photoFile').addEventListener('change', async () => {
 $('adult').checked = !!store.get('vybe-adult', false);
 $('rulesBtn').addEventListener('click', () => $('rulesDlg').showModal());
 
+// ---------- Réglages : thème et statut ----------
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f5f4f9' : '#0b0a10';
+  $('themeSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.theme === t));
+}
+applyTheme(store.get('vybe-theme', 'dark'));
+$('themeSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-theme]'); if (b) { store.set('vybe-theme', b.dataset.theme); applyTheme(b.dataset.theme); } });
+function renderStatus() {
+  const off = !!profile.invisible;
+  $('statusSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.st === 'off') === off));
+  $('statusHint').textContent = off ? 'Tes amis te voient hors ligne et ne peuvent pas t’inviter. Tu peux quand même utiliser vybe.' : 'Tes amis voient quand tu es là et peuvent t’inviter.';
+  $('onlinePill').classList.toggle('invisible', off);
+  $('onlinePill').title = off ? 'Tu apparais hors ligne pour tes amis' : '';
+}
+$('statusSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-st]'); if (!b) return;
+  profile.invisible = b.dataset.st === 'off'; save(); renderStatus();
+  socket.emit('presence', !profile.invisible);
+});
+$('settingsBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const open = $('settings').classList.toggle('hide') === false;
+  $('settingsBtn').setAttribute('aria-expanded', open);
+});
+document.addEventListener('click', (e) => { if (!$('settings').classList.contains('hide') && !e.target.closest('#settings')) { $('settings').classList.add('hide'); $('settingsBtn').setAttribute('aria-expanded', false); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('settings').classList.add('hide'); });
+
 // ---------- Connexion ----------
 const NO_SERVER = typeof io === 'undefined';
 const socket = NO_SERVER ? { on() {}, emit() {}, connected: false } : io();
@@ -70,7 +98,7 @@ setInterval(syncClock, 30000);
 socket.on('online', (n) => { $('onlineCount').textContent = n.toLocaleString('fr-FR'); });
 
 function hello(cb) {
-  socket.emit('hello', { cid: profile.cid, name: profile.name, color: profile.color, tags: [], blocked: profile.blocked, photo: profile.photo || null, adult: true }, (res) => {
+  socket.emit('hello', { cid: profile.cid, name: profile.name, color: profile.color, tags: [], blocked: profile.blocked, photo: profile.photo || null, invisible: !!profile.invisible, adult: true }, (res) => {
     if (!res || res.error) { toHome(res ? res.error : 'Connexion impossible.'); return; }
     ready = true; myPid = res.pid; syncClock(); refreshFriends(); cb && cb();
   });
@@ -572,5 +600,6 @@ let bannerTimer = null;
 function showBanner(t, ms) { $('banner').textContent = t; $('banner').classList.remove('hide'); clearTimeout(bannerTimer); if (ms) bannerTimer = setTimeout(hideBanner, ms); }
 function hideBanner() { $('banner').classList.add('hide'); }
 
+renderStatus();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }

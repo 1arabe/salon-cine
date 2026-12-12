@@ -6,6 +6,7 @@
 <title>vybe</title>
 <meta name="description" content="Regarde YouTube avec un inconnu, au hasard. Chat écrit et vocal, réservé aux 18 ans et plus.">
 <meta name="theme-color" content="#0b0a10">
+<script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem("vybe-theme"))||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -23,7 +24,15 @@
 <main id="home" class="home">
   <header class="top">
     <div class="logo">vybe<span>✦</span></div>
-    <div class="online"><i></i><b id="onlineCount">…</b> en ligne</div>
+    <div class="topRight">
+      <div class="online" id="onlinePill"><i></i><b id="onlineCount">…</b> en ligne</div>
+      <button type="button" class="settingsBtn" id="settingsBtn" aria-label="Réglages" aria-expanded="false" title="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <div class="settings hide" id="settings" role="dialog" aria-label="Réglages">
+        <div class="setRow"><b>Thème</b><div class="seg" id="themeSeg"><button type="button" data-theme="dark">🌙 Sombre</button><button type="button" data-theme="light">☀️ Clair</button></div></div>
+        <div class="setRow"><b>Statut pour tes amis</b><div class="seg" id="statusSeg"><button type="button" data-st="on">🟢 En ligne</button><button type="button" data-st="off">⚫ Hors ligne</button></div>
+          <span class="setHint" id="statusHint"></span></div>
+      </div>
+    </div>
   </header>
 
   <section class="landing">
@@ -51,7 +60,7 @@
       <input type="text" id="name" maxlength="20" autocomplete="nickname" placeholder="ex. Yanis">
       <label>Ta couleur</label>
       <div class="colors" id="colors"></div>
-      <label class="check"><input type="checkbox" id="adult"> J'ai <b>18 ans ou plus</b> et j'accepte les <button type="button" class="link" id="rulesBtn">règles de vybe</button></label>
+      <label class="check"><input type="checkbox" id="adult"> <span>J'ai <b>18 ans ou plus</b> et j'accepte les <button type="button" class="link" id="rulesBtn">règles de vybe</button></span></label>
       <button id="startBtn" class="big">Commencer</button>
       <div class="err" id="homeErr" role="alert"></div>
       <div class="friends hide" id="friendsBox">
