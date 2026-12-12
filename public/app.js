@@ -57,6 +57,24 @@ $('colors').addEventListener('click', (e) => {
 $('name').addEventListener('input', () => { profile.name = $('name').value.trim(); store.set('sc-profile', profile); });
 $('profileForm').addEventListener('submit', (e) => e.preventDefault());
 
+// ---------- Mode panneau (affiché par l'extension à côté de Netflix / Disney+) ----------
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) {
+  const q = new URLSearchParams(location.search);
+  document.body.classList.add('embed');
+  Object.assign(profile, { cid: q.get('cid') || profile.cid, name: (q.get('name') || 'Invité').slice(0, 24), color: COLORS.includes(q.get('color')) ? q.get('color') : profile.color });
+}
+function embedJoin() {
+  const q = new URLSearchParams(location.search);
+  socket.emit('join', { profile, code: q.get('salon'), password: q.get('pass') || '' }, (res) => {
+    if (res && res.ok) return enterRoom(res, q.get('pass') || '');
+    document.body.innerHTML = '';
+    const d = document.createElement('div'); d.className = 'embedErr';
+    d.textContent = 'Salon Ciné : ' + (res ? res.error : 'connexion impossible') + ' Rouvre ton salon sur le site.';
+    document.body.append(d);
+  });
+}
+
 // ---------- Connexion ----------
 const NO_SERVER = typeof io === 'undefined';
 const socket = NO_SERVER ? { on() {}, emit() {}, connect() {}, connected: false } : io();
@@ -179,7 +197,8 @@ function enterRoom(res, password) {
   S = res.state; S.you = res.you;
   offset = S.now - Date.now(); syncClock();
   session = { code: S.code, password: password || '' };
-  history.replaceState(null, '', '?salon=' + S.code);
+  try { if (!EMBED) sessionStorage.setItem('sc-session', JSON.stringify(session)); } catch {}
+  if (!EMBED) history.replaceState(null, '', '?salon=' + S.code);
   $('home').classList.add('hide'); $('room').classList.remove('hide');
   $('chat').innerHTML = '';
   S.chat.forEach(addChat);
@@ -188,6 +207,11 @@ function enterRoom(res, password) {
 }
 function toHome(msg) {
   voiceLeave(true);
+  if (EMBED) {
+    S = null; session = null; document.body.innerHTML = '';
+    const d = document.createElement('div'); d.className = 'embedErr'; d.textContent = msg || 'Tu as quitté le salon.'; document.body.append(d);
+    return;
+  }
   S = null; session = null;
   history.replaceState(null, '', location.pathname);
   $('room').classList.add('hide'); $('home').classList.remove('hide');
@@ -205,7 +229,8 @@ socket.on('connect', () => {
       if (res && res.ok) { enterRoom(res, session.password); showBanner('Reconnecté.'); setTimeout(hideBanner, 2000); }
       else toHome(res ? res.error : 'Connexion perdue.');
     });
-  } else loadRooms();
+  } else if (EMBED) embedJoin();
+  else loadRooms();
 });
 socket.on('disconnect', (reason) => {
   if (reason === 'io server disconnect') { if (S) toHome('Tu as quitté le salon.'); socket.connect(); return; }
@@ -426,6 +451,7 @@ function expected() { const p = S.playback; return p.playing ? Math.max(0, p.t +
 function renderStage() {
   if (yt && yt.destroy) try { yt.destroy(); } catch {}
   yt = null; video = null;
+  if (EMBED) return; // dans le panneau, la vidéo est déjà sur la page Netflix / Disney+
   const m = S.current, st = $('stage');
   st.classList.toggle('free', !!m && m.kind === 'stream');
   const floaters = '<div class="floaters" id="floaters"></div>';

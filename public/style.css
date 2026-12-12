@@ -216,3 +216,9 @@ dialog label{font-size:14px;color:var(--dim)}
 .roomCard .glyph{position:absolute;right:18px;top:18px;width:96px;height:96px;stroke-width:1.2;opacity:.16;z-index:0}
 .roomGrid .roomCard:first-child .glyph{width:150px;height:150px}
 .chips.small{flex-wrap:wrap;overflow:visible}
+/* Mode panneau (à côté de Netflix / Disney+) */
+body.embed .home,body.embed .stageCol{display:none!important}
+body.embed .room{grid-template-columns:1fr!important;min-height:0}
+body.embed .panel{position:static!important;height:100vh!important;border:0!important}
+body.embed #chat{max-height:none!important;min-height:0!important}
+.embedErr{padding:20px;color:#ecebf2;font:15px/1.5 Outfit,system-ui,sans-serif}
