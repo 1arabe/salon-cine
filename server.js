@@ -212,7 +212,7 @@ io.on('connection', (s) => {
     const name = str(d.name, 20) || 'Inconnu';
     const tags = Array.isArray(d.tags) ? [...new Set(d.tags.map((t) => str(t, 20).toLowerCase()).filter(Boolean))].slice(0, 5) : [];
     const blocked = new Set(Array.isArray(d.blocked) ? d.blocked.slice(0, 200).map((x) => str(x, 40)) : []);
-    u = { id: s.id, cid, name, color: COLORS.includes(d.color) ? d.color : COLORS[0], tags, blocked, photo: cleanPhoto(d.photo), pid: pubId(cid), friendReqFrom: null, partner: null, pair: null, last: null, voice: false, searchingSince: 0 };
+    u = { id: s.id, cid, name, color: COLORS.includes(d.color) ? d.color : COLORS[0], tags, blocked, photo: cleanPhoto(d.photo), invisible: !!d.invisible, pid: pubId(cid), friendReqFrom: null, partner: null, pair: null, last: null, voice: false, searchingSince: 0 };
     const old = users.get(s.id);
     if (old) { u.last = old.last; old.blocked.forEach((c) => u.blocked.add(c)); }
     users.set(s.id, u);
@@ -337,6 +337,7 @@ io.on('connection', (s) => {
   });
 
   // ---------- Amis ----------
+  s.on('presence', (on) => { if (u) u.invisible = !on; });
   let lastFriendReq = 0, lastInvite = 0;
   s.on('friend-request', () => {
     const p = partnerOf(u);
@@ -361,7 +362,7 @@ io.on('connection', (s) => {
     const res = {};
     for (const f of list.slice(0, 100)) if (validFriend(f)) {
       const o = users.get(byPid.get(f.pid));
-      res[f.pid] = !o ? 'off' : o.partner ? 'busy' : 'on';
+      res[f.pid] = !o || o.invisible ? 'off' : o.partner ? 'busy' : 'on';
     }
     cb(res);
   });
@@ -371,7 +372,7 @@ io.on('connection', (s) => {
     if (Date.now() - lastInvite < 3000) return cb({ error: 'Attends un peu avant de renvoyer une invitation.' });
     lastInvite = Date.now();
     const o = users.get(byPid.get(f.pid));
-    if (!o) return cb({ error: 'Ton ami n’est pas en ligne.' });
+    if (!o || o.invisible) return cb({ error: 'Ton ami n’est pas en ligne.' });
     invites.set(o.id, { from: u.id, at: Date.now() });
     io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo });
     cb({ ok: true });
