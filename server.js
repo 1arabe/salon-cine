@@ -58,6 +58,7 @@ const newCode = () => {
 };
 const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const COLORS = ['#ff5a3c', '#ffb020', '#4fd18b', '#3cc8ff', '#8c7bff', '#ff6fb5', '#f4f4f4'];
+const CATEGORIES = ['films', 'series', 'anime', 'musique', 'gaming', 'talk'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
 
 // ---------- Médias ----------
@@ -158,7 +159,7 @@ function advance(r) {
 }
 function publicList() {
   return [...rooms.values()].filter((r) => r.isPublic && r.members.size > 0).map((r) => ({
-    code: r.code, name: r.name, count: r.members.size, max: MAX, locked: !!r.password,
+    code: r.code, name: r.name, category: r.category, count: r.members.size, max: MAX, locked: !!r.password,
     watching: r.current ? r.current.title : null, kind: r.current ? (r.current.service || r.current.kind) : null,
   })).sort((a, b) => b.count - a.count).slice(0, 60);
 }
@@ -208,6 +209,7 @@ io.on('connection', (s) => {
     if (!p.name) return cb({ error: 'Choisis un pseudo.' });
     const r = {
       code: newCode(), name: str(d.name, 40) || `Salon de ${p.name}`, isPublic: !!d.isPublic,
+      category: CATEGORIES.includes(d.category) ? d.category : 'films',
       password: str(d.password, 40), control: d.control === 'all' ? 'all' : 'host', hostCid: null,
       members: new Map(), current: null, queue: [], playback: { playing: false, t: 0, at: Date.now() },
       chat: [], banned: new Set(), lastCd: 0, players: new Map(),
