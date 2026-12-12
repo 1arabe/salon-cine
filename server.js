@@ -1,6 +1,7 @@
 // vybe — rencontres 1 contre 1 au hasard pour regarder YouTube ensemble.
 // Chat écrit, vocal (signalisation WebRTC), synchro de la vidéo, signalement, blocage et exclusion.
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 const http = require('http');
 const express = require('express');
@@ -9,7 +10,13 @@ const { Server } = require('socket.io');
 const PORT = process.env.PORT || 3000;
 const REPORTS_TO_BAN = 3;            // signalements de personnes différentes avant exclusion
 const BAN_MS = 24 * 3600 * 1000;     // durée de l'exclusion
-const SKIP_COOLDOWN = 5000;          // délai avant de pouvoir passer à quelqu'un d'autre
+const SKIP_COOLDOWN = 5000;
+// Amis : identifiants publics et liens d'amitié signés (rien n'est stocké sur le serveur)
+const SECRET = process.env.FRIEND_SECRET || (console.warn('FRIEND_SECRET absent : les amitiés seront perdues au prochain redémarrage'), crypto.randomBytes(32).toString('hex'));
+const sign = (s, n) => crypto.createHmac('sha256', SECRET).update(s).digest('base64url').slice(0, n);
+const pubId = (cid) => sign('id:' + cid, 16);
+const friendToken = (a, b) => sign('f:' + [a, b].sort().join('|'), 24);
+const INVITE_MS = 60000;          // délai avant de pouvoir passer à quelqu'un d'autre
 
 const app = express();
 const server = http.createServer(app);
@@ -99,7 +106,9 @@ const LINK = /\b((https?:\/\/|www\.)\S+|\S+\.(com|fr|net|org|io|gg|me|ly|xyz|ru|
 const cleanChat = (t) => t.replace(LINK, (m) => (/youtu\.?be/i.test(m) ? m : '[lien retiré]'));
 
 const online = () => io.engine.clientsCount;
-const publicUser = (u) => ({ name: u.name, color: u.color, tags: u.tags, photo: u.photo });
+const byPid = new Map();    // identifiant public -> socket.id (pour joindre ses amis)
+const invites = new Map();  // socket.id invité -> { from: socket.id, at }
+const publicUser = (u) => ({ pid: u.pid, name: u.name, color: u.color, tags: u.tags, photo: u.photo });
 // Photo de profil : petite image JPEG/WebP en base64 (redimensionnée par le navigateur), rien d'autre
 const PHOTO = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const cleanPhoto = (p) => (typeof p === 'string' && p.length < 60000 && PHOTO.test(p) ? p : null);
@@ -126,15 +135,19 @@ function tryMatch(u) {
   }
   if (best < 0) return false;
   const o = users.get(waiting.splice(best, 1)[0]);
+  makePair(u, o, false);
+  return true;
+}
+
+function makePair(u, o, friends) {
   const pairId = 'p' + ++pairSeq;
   const pair = { a: u.id, b: o.id, video: null, playback: { playing: false, t: 0, at: Date.now() }, lastCd: 0, startedAt: Date.now() };
   pairs.set(pairId, pair);
   for (const [x, y] of [[u, o], [o, u]]) {
-    x.partner = y.id; x.pair = pairId; x.voice = false;
+    x.partner = y.id; x.pair = pairId; x.voice = false; x.friendReqFrom = null;
     const common = x.tags.filter((t) => y.tags.includes(t));
-    io.to(x.id).emit('matched', { partner: publicUser(y), common, now: Date.now() });
+    io.to(x.id).emit('matched', { partner: publicUser(y), common, friends, now: Date.now() });
   }
-  return true;
 }
 
 function search(u) {
@@ -189,11 +202,12 @@ io.on('connection', (s) => {
     const name = str(d.name, 20) || 'Inconnu';
     const tags = Array.isArray(d.tags) ? [...new Set(d.tags.map((t) => str(t, 20).toLowerCase()).filter(Boolean))].slice(0, 5) : [];
     const blocked = new Set(Array.isArray(d.blocked) ? d.blocked.slice(0, 200).map((x) => str(x, 40)) : []);
-    u = { id: s.id, cid, name, color: COLORS.includes(d.color) ? d.color : COLORS[0], tags, blocked, photo: cleanPhoto(d.photo), partner: null, pair: null, last: null, voice: false, searchingSince: 0 };
+    u = { id: s.id, cid, name, color: COLORS.includes(d.color) ? d.color : COLORS[0], tags, blocked, photo: cleanPhoto(d.photo), pid: pubId(cid), friendReqFrom: null, partner: null, pair: null, last: null, voice: false, searchingSince: 0 };
     const old = users.get(s.id);
     if (old) { u.last = old.last; old.blocked.forEach((c) => u.blocked.add(c)); }
     users.set(s.id, u);
-    cb({ ok: true, online: online() });
+    byPid.set(u.pid, s.id);
+    cb({ ok: true, online: online(), pid: u.pid });
   });
 
   s.on('time', (...a) => { const cb = a[a.length - 1]; if (typeof cb === 'function') cb(Date.now()); });
@@ -295,8 +309,61 @@ io.on('connection', (s) => {
     search(u);
   });
 
+  // ---------- Amis ----------
+  let lastFriendReq = 0, lastInvite = 0;
+  s.on('friend-request', () => {
+    const p = partnerOf(u);
+    if (!p || Date.now() - lastFriendReq < 5000) return;
+    lastFriendReq = Date.now();
+    p.friendReqFrom = u.pid;
+    io.to(p.id).emit('friend-request', { name: u.name });
+  });
+  s.on('friend-answer', (yes) => {
+    const p = partnerOf(u);
+    if (!p || u.friendReqFrom !== p.pid) return;
+    u.friendReqFrom = null;
+    if (!yes) return io.to(p.id).emit('friend-declined', { name: u.name });
+    const token = friendToken(u.pid, p.pid);
+    io.to(u.id).emit('friend-added', { pid: p.pid, name: p.name, color: p.color, token });
+    io.to(p.id).emit('friend-added', { pid: u.pid, name: u.name, color: u.color, token });
+  });
+  const validFriend = (f) => f && typeof f.pid === 'string' && typeof f.token === 'string' && u && friendToken(u.pid, f.pid) === f.token;
+  // Qui parmi mes amis est en ligne ?
+  s.on('friends-status', (list, cb) => {
+    if (typeof cb !== 'function' || !u || !Array.isArray(list)) return;
+    const res = {};
+    for (const f of list.slice(0, 100)) if (validFriend(f)) {
+      const o = users.get(byPid.get(f.pid));
+      res[f.pid] = !o ? 'off' : o.partner ? 'busy' : 'on';
+    }
+    cb(res);
+  });
+  s.on('invite', (f, cb) => {
+    if (typeof cb !== 'function' || !u) return;
+    if (!validFriend(f)) return cb({ error: 'Cet ami n’est pas reconnu.' });
+    if (Date.now() - lastInvite < 3000) return cb({ error: 'Attends un peu avant de renvoyer une invitation.' });
+    lastInvite = Date.now();
+    const o = users.get(byPid.get(f.pid));
+    if (!o) return cb({ error: 'Ton ami n’est pas en ligne.' });
+    invites.set(o.id, { from: u.id, at: Date.now() });
+    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo });
+    cb({ ok: true });
+  });
+  s.on('invite-answer', (d) => {
+    if (!u || !d) return;
+    const inv = invites.get(u.id);
+    const from = inv && users.get(inv.from);
+    if (!inv || !from || from.pid !== d.pid || Date.now() - inv.at > INVITE_MS) return s.emit('info', 'Cette invitation a expiré.');
+    invites.delete(u.id);
+    if (!d.yes) return io.to(from.id).emit('invite-declined', { name: u.name });
+    for (const x of [u, from]) { unqueue(x.id); endPair(x, 'left'); }
+    makePair(from, u, true);
+  });
+
   s.on('disconnect', () => {
     if (!u) return;
+    if (byPid.get(u.pid) === s.id) byPid.delete(u.pid);
+    invites.delete(s.id);
     unqueue(u.id);
     endPair(u, 'left');
     users.delete(s.id);
