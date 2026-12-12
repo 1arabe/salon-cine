@@ -88,7 +88,15 @@
       <div class="resList" id="resList"></div>
     </div>
     <div class="banner hide" id="banner" role="status"></div>
-    <div class="stage" id="stage"></div>
+    <div class="theater" id="theater">
+      <div class="stage" id="stage"></div>
+      <button type="button" class="fsBtn" id="fsBtn" aria-label="Plein écran" title="Plein écran"><svg viewBox="0 0 24 24"><path class="fsIn" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fsOut" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+      <div class="fsChat" id="fsChat">
+        <div class="fsMsgs" id="fsMsgs" aria-live="polite"></div>
+        <form class="fsForm hide" id="fsForm"><input type="text" id="fsMsg" maxlength="500" placeholder="Écris un message…" autocomplete="off" enterkeyhint="send"><button aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z"/></svg></button></form>
+        <button type="button" class="fsToggle" id="fsToggle" aria-label="Écrire un message"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><i id="fsBadge" class="hide"></i></button>
+      </div>
+    </div>
     <div class="underStage">
       <div class="now" id="nowBar"></div>
       <div class="reactBar" id="reactBar"></div>

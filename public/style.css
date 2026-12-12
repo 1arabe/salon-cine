@@ -159,6 +159,34 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
 @keyframes rot{to{transform:rotate(360deg)}}
 .results:not(.hide),.pasteBar:not(.hide){animation:slideDown .22s ease}
 
+/* Plein écran avec chat */
+.theater{position:relative;flex:none}
+.theater .stage{width:100%}
+.fsBtn{position:absolute;top:10px;right:10px;z-index:6;width:40px;height:40px;min-height:40px;padding:0;border-radius:12px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.15);color:#fff;backdrop-filter:blur(6px)}
+.fsBtn:hover{background:rgba(0,0,0,.75)}
+.fsBtn .fsOut,.theater.fs .fsBtn .fsIn{display:none}
+.theater.fs .fsBtn .fsOut{display:inline}
+.fsChat{display:none}
+.theater.fs{position:fixed;inset:0;z-index:40;background:#000;display:flex;align-items:center;justify-content:center}
+.theater.fs .stage{aspect-ratio:auto;width:100%;height:100%;border:0;border-radius:0;max-height:100dvh}
+.theater.fs .fsBtn{top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
+body.fsMode{overflow:hidden}
+.theater.fs .fsChat{display:flex;position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(58px + env(safe-area-inset-bottom));z-index:6;flex-direction:column;align-items:flex-start;gap:8px;width:min(380px,calc(100% - 24px));pointer-events:none}
+.fsMsgs{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%}
+.fsLine{pointer-events:none;max-width:100%;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);color:#fff;font-size:14px;line-height:1.35;padding:5px 10px;border-radius:12px;overflow-wrap:anywhere;animation:fadeUp .25s ease;transition:opacity .5s}
+.fsLine b{font-weight:700;color:var(--acc2)}
+.fsLine.mine b{color:#d6d0ff}
+.fsLine.sys{font-size:12.5px;color:#c9c5d6;background:rgba(0,0,0,.4)}
+.fsLine.gone{opacity:0}
+.fsForm{pointer-events:auto;display:flex;gap:6px;width:100%;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:4px 4px 4px 10px}
+.fsForm input{background:none;border:0;min-height:38px;padding:4px;color:#fff;font-size:16px}
+.fsForm input:focus-visible{outline:none}
+.fsForm button{width:38px;height:38px;min-height:38px;padding:0;border-radius:10px}
+.fsForm button svg{width:17px;height:17px;fill:#fff;stroke:#fff}
+.fsToggle{pointer-events:auto;position:relative;width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.15);color:#fff;backdrop-filter:blur(6px)}
+.fsToggle i{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--live);font-style:normal;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.theater.fs .floaters{z-index:5}
+
 /* Recherche */
 .searching{position:fixed;inset:0;z-index:15;background:rgba(11,10,16,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
 .searching b{font-size:26px}

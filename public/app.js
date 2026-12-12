@@ -158,7 +158,7 @@ $('nextBtn').addEventListener('click', () => {
   $('nextBtn').classList.add('confirm'); $('nextTxt').textContent = 'Sûr ? Confirme';
   clearTimeout(nextTimer); nextTimer = setTimeout(disarmNext, 3000);
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state === 'matched' && !document.querySelector('dialog[open]')) $('nextBtn').click(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fsOn) { exitFs(); return; } if (e.key === 'Escape' && state === 'matched' && !document.querySelector('dialog[open]')) $('nextBtn').click(); });
 
 let partner = null, video = null, playback = { playing: false, t: 0, at: 0 };
 socket.on('matched', ({ partner: p, common, now: srv }) => {
@@ -181,6 +181,7 @@ socket.on('partner-left', (reason) => {
   state = 'leaving';
 });
 function leaveMatchUi() {
+  exitFs();
   disarmNext();
   voiceOff(true);
   partner = null; video = null;
@@ -202,7 +203,55 @@ function renderPartner(voiceOn) {
 }
 
 // ---------- Chat ----------
-function sys(text) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = text; $('chat').append(d); $('chat').scrollTop = $('chat').scrollHeight; }
+function sys(text) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = text; $('chat').append(d); $('chat').scrollTop = $('chat').scrollHeight; fsShow(text, 'sys'); }
+
+// ---------- Plein écran avec chat discret ----------
+let fsOn = false, fsUnread = 0;
+const canRealFs = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+async function enterFs() {
+  if (fsOn) return;
+  fsOn = true; document.body.classList.add('fsMode'); $('theater').classList.add('fs');
+  const el = $('theater');
+  try {
+    if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } catch {} // iPhone : pas de vrai plein écran pour une page -> la vidéo remplit quand même l'écran
+  try { await screen.orientation.lock('landscape'); } catch {}
+}
+function exitFs() {
+  if (!fsOn) return;
+  fsOn = false; document.body.classList.remove('fsMode'); $('theater').classList.remove('fs');
+  $('fsForm').classList.add('hide'); $('fsMsgs').innerHTML = ''; fsUnread = 0; $('fsBadge').classList.add('hide');
+  try { screen.orientation.unlock(); } catch {}
+  const fe = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fe) (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch?.(() => {});
+}
+['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => {
+  if (!(document.fullscreenElement || document.webkitFullscreenElement) && fsOn && canRealFs()) exitFs();
+}));
+$('fsBtn').addEventListener('click', () => (fsOn ? exitFs() : enterFs()));
+// Messages qui apparaissent par-dessus la vidéo puis s'effacent
+function fsShow(text, kind, color, name) {
+  if (!fsOn) return;
+  const d = document.createElement('div'); d.className = 'fsLine ' + kind;
+  if (name) { const b = document.createElement('b'); b.textContent = name + ' '; if (color) b.style.color = color; d.append(b); }
+  d.append(document.createTextNode(text));
+  $('fsMsgs').append(d);
+  while ($('fsMsgs').children.length > 4) $('fsMsgs').firstChild.remove();
+  setTimeout(() => d.classList.add('gone'), 6000);
+  setTimeout(() => d.remove(), 6600);
+  if (kind === 'theirs' && $('fsForm').classList.contains('hide')) { fsUnread++; $('fsBadge').textContent = fsUnread; $('fsBadge').classList.remove('hide'); }
+}
+$('fsToggle').addEventListener('click', () => {
+  const open = $('fsForm').classList.toggle('hide') === false;
+  if (open) { fsUnread = 0; $('fsBadge').classList.add('hide'); $('fsMsg').focus(); } else $('fsMsg').blur();
+});
+$('fsForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = $('fsMsg').value.trim(); if (!t || state !== 'matched') return;
+  socket.emit('chat', t); $('fsMsg').value = '';
+});
+$('fsMsg').addEventListener('input', () => { if (Date.now() - lastTyping > 2000) { lastTyping = Date.now(); socket.emit('typing'); } });
 socket.on('chat', (m) => {
   if (state !== 'matched' && state !== 'leaving') return;
   const d = document.createElement('div'); d.className = 'bubble ' + (m.mine ? 'mine' : 'theirs');
@@ -212,6 +261,7 @@ socket.on('chat', (m) => {
   d.append(t);
   $('chat').append(d); $('chat').scrollTop = $('chat').scrollHeight;
   if (!m.mine) $('typing').textContent = '';
+  fsShow(m.text, m.mine ? 'mine' : 'theirs', m.mine ? null : partner && partner.color, m.mine ? 'Toi' : partner && partner.name);
 });
 $('chatForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -325,7 +375,7 @@ async function showYouTube(v) {
   await loadYT();
   if (!video || video !== v || !document.getElementById('yt')) return;
   const p = new YT.Player('yt', {
-    videoId: v.id, playerVars: { playsinline: 1, rel: 0 },
+    videoId: v.id, playerVars: { playsinline: 1, rel: 0, fs: 0 },
     events: {
       onReady: () => { yt = p; applyPlayback(); },
       onStateChange: (e) => {
