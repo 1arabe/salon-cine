@@ -12,7 +12,7 @@ const MAX_QUEUE = 50;
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 2e5 });
+const io = new Server(server, { maxHttpBufferSize: 2e6 });
 app.use(express.static(path.join(__dirname, 'public')));
 
 const rooms = new Map();
@@ -90,7 +90,7 @@ async function parseMedia(m, by) {
     return { ...base, kind: 'stream', service: 'autre', url: u.href, host: u.hostname, title: str(m.title, 120) || u.hostname };
   }
   const service = str(m.service, 20);
-  if (SERVICES[service]) return { ...base, kind: 'stream', service, url: SERVICES[service], title: SERVICE_NAMES[service] };
+  if (SERVICES[service]) return { ...base, kind: 'stream', service, url: SERVICES[service], title: str(m.title, 120) || SERVICE_NAMES[service] };
   return null;
 }
 
@@ -139,7 +139,7 @@ function report(r, by, reason) {
 
 io.on('connection', (s) => {
   let room = null;
-  let lastChat = 0, lastReact = 0, lastReport = 0;
+  let lastChat = 0, lastReact = 0, lastReport = 0, lastVoiceMsg = 0;
   const me = () => room && room.members.get(s.id);
   const isHost = () => !!(room && me() && me().cid === room.hostCid);
   const canControl = () => !!(room && (isHost() || room.control === 'all'));
@@ -268,6 +268,25 @@ io.on('connection', (s) => {
     lastChat = Date.now();
     const msg = { id: s.id, name: m.name, color: m.color, text: t, ts: Date.now() };
     room.chat.push(msg); if (room.chat.length > 80) room.chat.shift();
+    io.to(room.code).emit('chat', msg);
+  });
+
+  // Messages vocaux : un court enregistrement audio envoyé dans le chat
+  s.on('voice-msg', (d) => {
+    const m = me(); if (!m || !d) return;
+    const audio = d.audio;
+    if (!Buffer.isBuffer(audio) || audio.length < 200 || audio.length > 1.5e6) return s.emit('err', 'Message vocal trop long ou vide.');
+    const mime = str(d.mime, 60);
+    if (!/^audio\/(webm|mp4|ogg|mpeg|aac)/.test(mime)) return;
+    if (Date.now() - lastVoiceMsg < 2000) return;
+    lastVoiceMsg = Date.now();
+    const dur = Math.max(1, Math.min(60, Math.round(Number(d.dur) || 0)));
+    const msg = { id: s.id, name: m.name, color: m.color, voice: true, audio, mime, dur, ts: Date.now() };
+    room.chat.push(msg);
+    // On garde seulement les 10 derniers messages vocaux dans l'historique
+    const voices = room.chat.filter((x) => x.voice);
+    if (voices.length > 10) { const old = voices[0]; Object.assign(old, { voice: false, audio: undefined, sys: true, text: `Message vocal de ${old.name} (expiré)` }); }
+    if (room.chat.length > 80) room.chat.shift();
     io.to(room.code).emit('chat', msg);
   });
 
