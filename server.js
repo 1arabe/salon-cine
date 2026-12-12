@@ -139,9 +139,19 @@ function tryMatch(u) {
   return true;
 }
 
+function sendQueue(p, added) {
+  for (const x of [p.a, p.b]) io.to(x).emit('queue', { queue: p.queue, added });
+}
+function playItem(p, item, autoplay, skippedBy) {
+  p.video = { id: item.id, title: item.title, by: item.by };
+  p.ended = false;
+  p.playback = { playing: !!autoplay, t: 0, at: Date.now() };
+  for (const x of [p.a, p.b]) io.to(x).emit('video', { video: p.video, playback: p.playback, queue: p.queue, skippedBy, now: Date.now() });
+}
+
 function makePair(u, o, friends) {
   const pairId = 'p' + ++pairSeq;
-  const pair = { a: u.id, b: o.id, video: null, playback: { playing: false, t: 0, at: Date.now() }, lastCd: 0, startedAt: Date.now() };
+  const pair = { a: u.id, b: o.id, video: null, ended: false, queue: [], qSeq: 0, playback: { playing: false, t: 0, at: Date.now() }, lastCd: 0, startedAt: Date.now() };
   pairs.set(pairId, pair);
   for (const [x, y] of [[u, o], [o, u]]) {
     x.partner = y.id; x.pair = pairId; x.voice = false; x.friendReqFrom = null;
@@ -247,9 +257,21 @@ io.on('connection', (s) => {
     if (!id) return s.emit('err', 'Colle un lien YouTube valide (youtube.com ou youtu.be).');
     const title = (await ytTitle(id)) || 'Vidéo YouTube';
     if (pairOf() !== p) return;
-    p.video = { id, title, by: u.name };
-    p.playback = { playing: false, t: 0, at: Date.now() };
-    for (const x of [p.a, p.b]) io.to(x).emit('video', { video: p.video, playback: p.playback, now: Date.now() });
+    const item = { qid: ++p.qSeq, id, title, by: u.name };
+    if (p.video && !p.ended) { // une vidéo est en cours -> file d'attente
+      if (p.queue.length >= 25) return s.emit('err', 'La file d’attente est pleine (25 vidéos).');
+      p.queue.push(item);
+      return sendQueue(p, { title, by: u.name });
+    }
+    playItem(p, item, false);
+  });
+  // Gérer la file : lancer maintenant, retirer, passer à la suivante
+  s.on('queue-op', (d) => {
+    const p = pairOf(); if (!p || !d) return;
+    const i = p.queue.findIndex((q) => q.qid === Number(d.qid));
+    if (d.op === 'remove' && i >= 0) { p.queue.splice(i, 1); return sendQueue(p); }
+    if (d.op === 'play' && i >= 0) { const [it] = p.queue.splice(i, 1); return playItem(p, it, true, u.name); }
+    if (d.op === 'skip' && p.queue.length) return playItem(p, p.queue.shift(), true, u.name);
   });
   s.on('playback', (d) => {
     const p = pairOf(); if (!p || !p.video || !d) return;
@@ -269,7 +291,12 @@ io.on('connection', (s) => {
     if (!items) return cb({ error: 'La recherche YouTube ne répond pas. Réessaie, ou colle un lien.' });
     cb({ items });
   });
-  s.on('ended', () => { const p = pairOf(); if (p && p.video) { p.playback = { playing: false, t: 0, at: Date.now() }; } });
+  s.on('ended', (vid) => {
+    const p = pairOf(); if (!p || !p.video || p.ended || (vid && vid !== p.video.id)) return; // les 2 navigateurs l'envoient : on ne le traite qu'une fois
+    p.ended = true;
+    p.playback = { playing: false, t: 0, at: Date.now() };
+    if (p.queue.length) { const cur = p.video; setTimeout(() => { if (pairs.get(u && u.pair) === p && p.video === cur) playItem(p, p.queue.shift(), true); }, 1200); }
+  });
 
   // ---------- Vocal 1 contre 1 ----------
   s.on('voice', (on) => {
