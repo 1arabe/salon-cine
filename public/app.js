@@ -444,7 +444,7 @@ const fmt = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(
 const expected = () => (playback.playing ? Math.max(0, playback.t + (now() - playback.at) / 1000) : playback.t);
 
 // Un lien YouTube collé -> lancé directement ; sinon on cherche par titre
-const YT_LINK = /(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S+/i;
+const YT_LINK = /(?:youtube\.com|youtu\.be|youtube-nocookie\.com|twitch\.tv)\/\S+/i; // liens YouTube et Twitch
 function launch(url) {
   if (state !== 'matched' && state !== 'hosting') { showBanner('Attends d’être dans un salon pour lancer une vidéo.', 3000); return false; }
   socket.emit('video', url); closeResults(); $('link').value = ''; $('link').blur();
@@ -488,7 +488,7 @@ $('pasteBtn').addEventListener('click', async () => {
   try { txt = await navigator.clipboard.readText(); } catch {}
   const m = txt && txt.match(YT_LINK);
   if (m) { if (launch((m[0].startsWith('http') ? '' : 'https://') + m[0])) $('pasteBar').classList.add('hide'); }
-  else { $('pasteBar').classList.add('hide'); $('link').focus(); showBanner('Aucun lien YouTube trouvé : sur YouTube, touche « Partager » puis « Copier le lien ». Tu peux aussi le coller dans la barre en haut.', 6000); }
+  else { $('pasteBar').classList.add('hide'); $('link').focus(); showBanner('Aucun lien YouTube ou Twitch trouvé : touche « Partager » puis « Copier le lien ». Tu peux aussi le coller dans la barre en haut.', 6000); }
 });
 socket.on('video', ({ video: v, playback: pb, queue: q, skippedBy, now: srv }) => {
   offset = srv - Date.now();
@@ -510,7 +510,7 @@ function renderQueue() {
   $('qList').innerHTML = queue.map((q, i) => `
     <div class="qItem">
       <span class="qNum">${i + 1}</span>
-      <img class="qThumb" loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(q.id)}/mqdefault.jpg">
+      ${thumbHtml(q, 'qThumb')}
       <span class="meta"><b>${esc(q.title)}</b><span>ajoutée par ${esc(q.by)}</span></span>
       <button type="button" class="iconBtn" data-qplay="${q.qid}" aria-label="Lancer maintenant" title="Lancer maintenant">▶</button>
       <button type="button" class="iconBtn" data-qrm="${q.qid}" aria-label="Retirer de la file" title="Retirer">✕</button>
@@ -525,7 +525,8 @@ $('qSkip').addEventListener('click', () => socket.emit('queue-op', { op: 'skip' 
 socket.on('playback', (p) => { playback = { playing: p.playing, t: p.t, at: p.at }; applyPlayback(); });
 
 function renderNow() {
-  $('nowBar').innerHTML = video ? `<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/></svg><b>${esc(video.title)}</b><span class="dim">lancé par ${esc(video.by)}</span>` : '';
+  const tw = video && video.src && video.src.startsWith('tw');
+  $('nowBar').innerHTML = video ? `${tw ? '<span class="twBadge">Twitch</span>' : '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/></svg>'}<b>${esc(video.title)}</b><span class="dim">lancé par ${esc(video.by)}</span>` : '';
 }
 function renderStage() {
   if (yt && yt.destroy) try { yt.destroy(); } catch {}
@@ -534,11 +535,56 @@ function renderStage() {
   const floaters = '<div class="floaters" id="floaters"></div>';
   if (!video) {
     st.innerHTML = `<div class="empty"><div class="emptyIco"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/></svg></div>
-      <strong>Lancez une vidéo YouTube</strong><span>Cherche-la par son titre en haut (ou colle un lien) : elle se lancera pour vous deux en même temps.</span></div>` + floaters;
+      <strong>Lancez une vidéo</strong><span>Cherche une vidéo YouTube par son titre en haut, ou colle un lien YouTube ou Twitch : elle se lancera pour vous deux en même temps.</span></div>` + floaters;
     return;
   }
   st.innerHTML = '<div id="yt"></div>' + floaters;
-  showYouTube(video);
+  if (video.src && video.src.startsWith('tw')) showTwitch(video); else showYouTube(video);
+}
+// Miniature d'une vidéo de la file (Twitch n'en fournit pas sans clé : on met son logo)
+function thumbHtml(q, cls) {
+  if (!q.src || q.src === 'yt') return `<img class="${cls}" loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(q.id)}/mqdefault.jpg">`;
+  if (q.src === 'tw-live') return `<img class="${cls}" loading="lazy" alt="" src="https://static-cdn.jtvnw.net/previews-ttv/live_user_${esc(q.id)}-320x180.jpg">`;
+  return `<span class="${cls} twThumb">Twitch</span>`;
+}
+
+// ---------- Twitch ----------
+// Live : tout le monde voit le direct (pas de synchro). Rediffusion : synchro comme YouTube. Clip : simple lecture.
+function loadTwitch() {
+  if (window.Twitch && Twitch.Player) return Promise.resolve();
+  if (!loadTwitch.p) loadTwitch.p = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://player.twitch.tv/js/embed/v1.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+  return loadTwitch.p;
+}
+async function showTwitch(v) {
+  const host = location.hostname;
+  if (v.src === 'tw-clip') {
+    $('yt').innerHTML = `<iframe src="https://clips.twitch.tv/embed?clip=${encodeURIComponent(v.id)}&parent=${encodeURIComponent(host)}&autoplay=true" allowfullscreen allow="autoplay; fullscreen"></iframe>`;
+    return;
+  }
+  try { await loadTwitch(); } catch { showBanner('Impossible de charger le lecteur Twitch. Recharge la page.'); return; }
+  if (!video || video !== v || !document.getElementById('yt')) return;
+  const opts = { width: '100%', height: '100%', parent: [host], autoplay: v.src === 'tw-live' || !!playback.playing, muted: false };
+  if (v.src === 'tw-live') opts.channel = v.id; else opts.video = v.id;
+  const tp = new Twitch.Player('yt', opts);
+  if (v.src === 'tw-live') return; // un live n'a pas besoin de synchro
+  tp.addEventListener(Twitch.Player.READY, () => {
+    // Même interface que le lecteur YouTube, pour réutiliser la synchro
+    yt = {
+      getCurrentTime: () => tp.getCurrentTime(),
+      getPlayerState: () => (tp.isPaused() ? 2 : 1),
+      playVideo: () => tp.play(),
+      pauseVideo: () => tp.pause(),
+      seekTo: (t) => { // Twitch ne sait sauter qu'en lecture : on lance, on saute, puis on remet en pause si besoin
+        if (!tp.isPaused()) return tp.seek(t);
+        tp.play(); setTimeout(() => { tp.seek(t); if (!playback.playing) setTimeout(() => tp.pause(), 400); }, 300);
+      },
+      destroy: () => { const el = document.getElementById('yt'); if (el) el.innerHTML = ''; },
+    };
+    applyPlayback();
+  });
+  tp.addEventListener(Twitch.Player.PLAY, () => { if (yt && Date.now() >= applyingUntil) sendPb(true, tp.getCurrentTime()); });
+  tp.addEventListener(Twitch.Player.PAUSE, () => { if (yt && Date.now() >= applyingUntil) sendPb(false, tp.getCurrentTime()); });
+  tp.addEventListener(Twitch.Player.ENDED, () => socket.emit('ended', video && video.id));
 }
 function loadYT() {
   if (window.YT && YT.Player) return Promise.resolve();
@@ -575,7 +621,7 @@ function sendPb(playing, t) {
 }
 setInterval(() => {
   if (!yt || !yt.getPlayerState || Date.now() < applyingUntil || !playback.playing) return;
-  if (yt.getPlayerState() === YT.PlayerState.PLAYING && Math.abs(yt.getCurrentTime() - expected()) > 2.5) applyPlayback();
+  if (yt.getPlayerState() === 1 && Math.abs(yt.getCurrentTime() - expected()) > 2.5) applyPlayback(); // 1 = en lecture
 }, 1000);
 
 // ---------- Vocal 1 contre 1 ----------
