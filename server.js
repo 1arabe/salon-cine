@@ -22,6 +22,87 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1e5 });
 app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.json({ limit: '10kb' }));
+
+// ---------- Portail admin (mot de passe dans la variable ADMIN_PASSWORD sur Render) ----------
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const adminTokens = new Map(); // jeton -> expiration
+const loginTries = new Map();  // ip -> { n, since }
+const ADMIN_TTL = 12 * 3600 * 1000;
+app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+app.post('/admin/api/login', (req, res) => {
+  if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Le portail admin n’est pas activé : ajoute la variable ADMIN_PASSWORD sur Render.' });
+  const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+  const t = loginTries.get(ip) || { n: 0, since: Date.now() };
+  if (Date.now() - t.since > 10 * 60 * 1000) { t.n = 0; t.since = Date.now(); }
+  if (t.n >= 5) return res.status(429).json({ error: 'Trop d’essais. Réessaie dans 10 minutes.' });
+  const pw = Buffer.from(String((req.body && req.body.password) || ''));
+  const ok = Buffer.from(ADMIN_PASSWORD);
+  if (pw.length !== ok.length || !crypto.timingSafeEqual(pw, ok)) { t.n++; loginTries.set(ip, t); return res.status(401).json({ error: 'Mot de passe incorrect.' }); }
+  loginTries.delete(ip);
+  const token = crypto.randomBytes(24).toString('hex');
+  adminTokens.set(token, Date.now() + ADMIN_TTL);
+  res.json({ token });
+});
+function requireAdmin(req, res, next) {
+  const tok = (req.headers.authorization || '').replace(/^Bearer /, '');
+  const exp = adminTokens.get(tok);
+  if (!exp || exp < Date.now()) { adminTokens.delete(tok); return res.status(401).json({ error: 'Session expirée, reconnecte-toi.' }); }
+  next();
+}
+const who = (u) => u && { sid: u.id, cid: u.cid, short: u.cid.slice(0, 6), name: u.name, color: u.color };
+app.get('/admin/api/state', requireAdmin, (req, res) => {
+  for (const [cid, t] of bans) if (t < Date.now()) { bans.delete(cid); banInfo.delete(cid); }
+  res.json({
+    online: io.engine.clientsCount,
+    profiles: users.size,
+    rooms: [...rooms.values()].map((r) => {
+      const host = users.get(r.host);
+      return { id: r.id, host: who(host), guests: r.members.filter((x) => x !== r.host).map((x) => who(users.get(x))), video: r.video, queue: r.queue.length, since: r.startedAt };
+    }),
+    waiting: waiting.map((id) => who(users.get(id))).filter(Boolean),
+    reports: reportLog.slice(0, 100),
+    bans: [...bans].map(([cid, until]) => ({ cid, short: cid.slice(0, 6), until, ...(banInfo.get(cid) || {}) })),
+  });
+});
+app.post('/admin/api/action', requireAdmin, (req, res) => {
+  const d = req.body || {};
+  const findByCid = (cid) => [...users.values()].find((x) => x.cid === cid);
+  const target = d.sid ? users.get(d.sid) : d.cid ? findByCid(d.cid) : null;
+  const sock = target && io.sockets.sockets.get(target.id);
+  switch (d.type) {
+    case 'kick':
+      if (!sock) return res.status(404).json({ error: 'Personne introuvable (déjà partie ?).' });
+      sock.emit('banned', 'Tu as été déconnecté par un modérateur.'); sock.disconnect(true);
+      return res.json({ ok: true });
+    case 'ban': {
+      const cid = target ? target.cid : str(d.cid, 40);
+      if (!cid) return res.status(400).json({ error: 'Personne introuvable.' });
+      const minutes = Math.min(Math.max(Number(d.minutes) || 1440, 5), 60 * 24 * 365);
+      bans.set(cid, Date.now() + minutes * 60000);
+      banInfo.set(cid, { name: (target && target.name) || str(d.name, 20) || '?', reason: str(d.reason, 100) || 'exclu par un modérateur' });
+      if (sock) { sock.emit('banned', 'Tu as été exclu par un modérateur.'); sock.disconnect(true); }
+      return res.json({ ok: true });
+    }
+    case 'unban':
+      bans.delete(str(d.cid, 40)); banInfo.delete(str(d.cid, 40)); reports.delete(str(d.cid, 40));
+      return res.json({ ok: true });
+    case 'close': {
+      const r = rooms.get(d.room);
+      if (!r) return res.status(404).json({ error: 'Salon introuvable.' });
+      for (const x of [...r.members]) { const s2 = io.sockets.sockets.get(x); if (s2) s2.emit('info', 'Ce salon a été fermé par un modérateur.'); }
+      for (const x of [...r.members]) { const m = users.get(x); if (m) { leaveRoom(m, 'stop'); io.to(m.id).emit('closed'); } }
+      return res.json({ ok: true });
+    }
+    case 'announce': {
+      const text = str(d.text, 200);
+      if (!text) return res.status(400).json({ error: 'Écris un message.' });
+      io.emit('announce', text);
+      return res.json({ ok: true });
+    }
+  }
+  res.status(400).json({ error: 'Action inconnue.' });
+});
 
 const str = (v, n) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, n) : '');
 const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59', '#f4f4f4'];
@@ -32,6 +113,8 @@ const waiting = [];          // visiteurs qui cherchent un salon
 const rooms = new Map();     // roomId -> { id, host, members:[socket.id], video, ended, queue, playback, startedAt }
 const reports = new Map();   // cid -> Set(cid des personnes qui ont signalé)
 const bans = new Map();      // cid -> fin de l'exclusion
+const banInfo = new Map();   // cid -> { name, reason } (affiché dans le portail admin)
+const reportLog = [];        // derniers signalements (portail admin)
 let roomSeq = 0;
 
 function ytId(u) {
@@ -227,6 +310,7 @@ setInterval(() => io.emit('rooms', [...rooms.values()].filter(isOpen).length), 5
 setInterval(() => io.emit('online', online()), 10000);
 
 function logReport(entry) {
+  reportLog.unshift({ at: Date.now(), ...entry }); if (reportLog.length > 200) reportLog.pop();
   fs.appendFile(path.join(__dirname, 'reports.log'), JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n', () => {});
   console.log('[SIGNALEMENT]', JSON.stringify(entry));
 }
@@ -243,7 +327,7 @@ io.on('connection', (s) => {
   s.on('hello', (d, cb) => {
     if (typeof cb !== 'function' || (u && (u.room || waiting.includes(u.id)))) return;
     const cid = str(d && d.cid, 40) || s.id;
-    if (isBanned(cid)) return cb({ error: 'Tu as été exclu temporairement après plusieurs signalements. Réessaie demain.' });
+    if (isBanned(cid)) return cb({ error: `Tu es exclu de vybe jusqu’au ${new Date(bans.get(cid)).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` });
     if (!(d && d.adult === true)) return cb({ error: 'vybe est réservé aux personnes de 18 ans et plus.' });
     const name = str(d.name, 20) || 'Inconnu';
     const tags = Array.isArray(d.tags) ? [...new Set(d.tags.map((t) => str(t, 20).toLowerCase()).filter(Boolean))].slice(0, 5) : [];
@@ -363,7 +447,7 @@ io.on('connection', (s) => {
     logReport({ by: u.name, target: p.name, targetId: p.cid, reason: str(reason, 200) || 'sans précision', count: set.size });
     u.blocked.add(p.cid);
     if (set.size >= REPORTS_TO_BAN) {
-      bans.set(p.cid, Date.now() + BAN_MS);
+      bans.set(p.cid, Date.now() + BAN_MS); banInfo.set(p.cid, { name: p.name, reason: `${set.size} signalements` });
       io.to(p.id).emit('banned', 'Tu as été exclu temporairement après plusieurs signalements.');
       io.sockets.sockets.get(p.id)?.disconnect(true);
     }
