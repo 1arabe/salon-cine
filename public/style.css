@@ -159,6 +159,13 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
 @keyframes rot{to{transform:rotate(360deg)}}
 .results:not(.hide),.pasteBar:not(.hide){animation:slideDown .22s ease}
 
+/* Couronne de l'hôte */
+.avWrap{position:relative;display:inline-flex;flex:none}
+.crownBadge{position:absolute;top:-13px;left:50%;transform:translateX(-50%) rotate(-8deg);width:30px;height:20px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));pointer-events:none}
+.crownBadge svg,.crownMini svg{width:100%;height:100%;display:block;stroke-width:1.2}
+.crownMini{display:inline-block;width:17px;height:12px;margin:0 3px 0 6px;vertical-align:1px}
+.fsLine .crownMini{margin:0 4px 0 0;width:14px;height:10px}
+
 /* Twitch */
 .twBadge{background:#9146ff;color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:7px;flex:none}
 .twThumb{display:grid!important;place-items:center;background:#9146ff;color:#fff;font-size:12px;font-weight:700}
