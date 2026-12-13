@@ -129,6 +129,9 @@ socket.on('disconnect', () => { if (state !== 'home') showBanner('Connexion perd
 socket.on('banned', (m) => toHome(m));
 socket.on('err', (m) => showBanner(m));
 socket.on('info', (m) => showBanner(m, 3500));
+// Annonce envoyée par un modérateur à tout le monde
+socket.on('announce', (t) => { if (state === 'home') { $('homeErr').textContent = '📢 ' + t; } else { showBanner('📢 ' + t, 10000); sys('📢 Annonce : ' + t); } });
+socket.on('closed', () => { if (state !== 'home') toHome('Ce salon a été fermé par un modérateur.'); });
 
 // ---------- États ----------
 function startSearch() {

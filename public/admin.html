@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>vybe · admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin">
+
+<!-- Connexion -->
+<main id="login" class="aLogin">
+  <form id="loginForm" class="aCard">
+    <div class="logo">vybe<span>✦</span> <small>admin</small></div>
+    <label for="pw">Mot de passe</label>
+    <input type="password" id="pw" autocomplete="current-password" required>
+    <button>Se connecter</button>
+    <div class="err" id="loginErr" role="alert"></div>
+  </form>
+</main>
+
+<!-- Tableau de bord -->
+<main id="dash" class="aDash hide">
+  <header class="aTop">
+    <div class="logo">vybe<span>✦</span> <small>admin</small></div>
+    <span class="dim" id="updated"></span>
+    <button class="ghost small" id="logout">Se déconnecter</button>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><b id="sOnline">–</b><span>connectés</span></div>
+    <div class="stat"><b id="sRooms">–</b><span>salons ouverts</span></div>
+    <div class="stat"><b id="sDuo">–</b><span>salons à deux</span></div>
+    <div class="stat"><b id="sWaiting">–</b><span>visiteurs en attente</span></div>
+    <div class="stat"><b id="sBans">–</b><span>exclusions</span></div>
+  </section>
+
+  <section class="aCard">
+    <h2>📢 Annonce à tout le monde</h2>
+    <form id="annForm" class="annForm">
+      <input type="text" id="annText" maxlength="200" placeholder="ex. Maintenance du site dans 10 minutes" autocomplete="off">
+      <button>Envoyer</button>
+    </form>
+    <div class="aMsg" id="annMsg"></div>
+  </section>
+
+  <div class="aGrid">
+    <section class="aCard">
+      <h2>Salons en cours <span class="dim" id="roomsCount"></span></h2>
+      <div id="rooms" class="list"></div>
+    </section>
+    <section class="aCard">
+      <h2>Signalements récents</h2>
+      <div id="reports" class="list"></div>
+    </section>
+    <section class="aCard">
+      <h2>Visiteurs en attente</h2>
+      <div id="waiting" class="list"></div>
+    </section>
+    <section class="aCard">
+      <h2>Exclusions en cours</h2>
+      <div id="bans" class="list"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="banDlg">
+  <form method="dialog">
+    <h2>Exclure <span id="banName"></span></h2>
+    <label for="banDur">Durée</label>
+    <select id="banDur">
+      <option value="60">1 heure</option>
+      <option value="1440" selected>24 heures</option>
+      <option value="10080">7 jours</option>
+      <option value="43200">30 jours</option>
+      <option value="525600">1 an</option>
+    </select>
+    <label for="banReason">Raison (facultatif)</label>
+    <input type="text" id="banReason" maxlength="100" autocomplete="off">
+    <div class="row"><button value="ok">Exclure</button><button value="cancel" class="ghost">Annuler</button></div>
+  </form>
+</dialog>
+
+<script src="admin.js"></script>
+</body>
+</html>
