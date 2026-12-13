@@ -253,12 +253,8 @@ dialog h2{margin:0;font-size:22px}
 .rTxt small{font-size:12.5px;line-height:1.35;opacity:.85}
 @media(max-width:420px){.roles{grid-template-columns:1fr}.roleBtn{min-height:0;flex-direction:row;align-items:center}}
 .searching .row{justify-content:center}
-/* Avatars bonhommes */
-.av.bh{overflow:hidden;padding:0}
-.av.bh svg{width:100%;height:100%;stroke:none}
 .photoPick{position:relative;overflow:visible}
-.photoPick #photoPh{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden}
-.photoPick #photoPh svg{width:100%;height:100%;stroke:none}
+.photoPick #photoPh{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;font-size:30px;font-weight:700;color:#14121b}
 .photoPick #photoImg{border-radius:50%}
 .camBadge{position:absolute;right:-4px;bottom:-4px;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;border:2px solid var(--panel)}
 .camBadge svg{width:15px;height:15px}

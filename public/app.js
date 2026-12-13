@@ -25,34 +25,18 @@ renderColors();
 $('colors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; profile.color = b.dataset.c; save(); renderColors(); if (typeof renderPhoto === 'function') renderPhoto(); });
 $('name').addEventListener('input', () => { profile.name = $('name').value.trim(); save(); renderPhoto(); });
 
-// ---------- Petits bonshommes (avatar par défaut) ----------
-function hashStr(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-function bonhomme(seed, color) {
-  const h = hashStr(seed || '?');
-  const skin = ['#ffdcb8', '#f1c27d', '#d9a066', '#a8693f', '#7a4a2a'][h % 5];
-  const hairC = ['#2b2238', '#5a3825', '#e0b44c', '#b0452e', '#1d1d1d', '#e8e4ef'][(h >> 3) % 6];
-  const style = (h >> 6) % 5;
-  const shirt = color === '#f4f4f4' ? 'rgba(0,0,0,.22)' : 'rgba(255,255,255,.88)';
-  const hair = [
-    '',
-    `<path d="M19 26a13 13 0 0 1 26 0c-3-5-8-7-13-7s-10 2-13 7z" fill="${hairC}"/>`,
-    `<path d="M19 25l3-8 4 5 3-7 3 6 3-6 3 7 4-5 3 8c-4-3-9-4-13-4s-9 1-13 4z" fill="${hairC}"/>`,
-    `<path d="M18 30c-1-10 5-17 14-17s15 7 14 17c-2-6-4-9-5-9-4 3-13 3-18 0-1 0-3 3-5 9z" fill="${hairC}"/><path d="M18 30c0 6 1 10 3 12h-4c-2-3-2-8 1-12zM46 30c0 6-1 10-3 12h4c2-3 2-8-1-12z" fill="${hairC}"/>`,
-    `<circle cx="32" cy="12" r="5" fill="${hairC}"/><path d="M19 26a13 13 0 0 1 26 0c-3-4-8-6-13-6s-10 2-13 6z" fill="${hairC}"/>`,
-  ][style];
-  return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 66c0-14 10-22 22-22s22 8 22 22z" fill="${shirt}"/><circle cx="32" cy="28" r="13" fill="${skin}"/>${hair}<circle cx="27" cy="29" r="1.8" fill="#2b2238"/><circle cx="37" cy="29" r="1.8" fill="#2b2238"/><path d="M27.5 34q4.5 3.5 9 0" fill="none" stroke="#2b2238" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-}
-// Photo si la personne en a mis une, sinon son petit bonhomme
+// ---------- Avatar par défaut : l'initiale du pseudo ----------
+// Photo si la personne en a mis une, sinon l'initiale de son pseudo
 function avatar(p, size = 'big') {
   if (p.photo) return `<img class="av ${size} photo" alt="" src="${esc(p.photo)}" style="border-color:${esc(p.color)}">`;
-  return `<span class="av ${size} bh" style="background:${esc(p.color)}">${bonhomme(p.name, p.color)}</span>`;
+  return `<span class="av ${size}" style="background:${esc(p.color)}">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span>`;
 }
 
 // ---------- Photo de profil ----------
 function renderPhoto() {
   const has = !!profile.photo;
   $('photoImg').classList.toggle('hide', !has); $('photoPh').classList.toggle('hide', has);
-  $('photoPh').innerHTML = bonhomme(profile.name, profile.color); $('photoPick').style.background = has ? '' : profile.color;
+  $('photoPh').textContent = (profile.name || '?').slice(0, 1).toUpperCase(); $('photoPick').style.background = has ? '' : profile.color;
   if (has) $('photoImg').src = profile.photo;
   $('photoRemove').classList.toggle('hide', !has);
   $('photoChange').textContent = has ? 'Changer' : 'Choisir une photo';
