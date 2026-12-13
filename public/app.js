@@ -268,7 +268,7 @@ let partnerIsHost = false;
 function renderPartner(voiceOn) {
   if (!partner) return;
   $('partner').innerHTML = `
-    <span class="avWrap">${avatar(partner)}${partnerIsHost ? `<span class="crownBadge" title="Hôte du salon">${CROWN}</span>` : ''}</span>
+    ${avatar(partner)}
     <div class="pinfo"><b>${esc(partner.name)}${partnerIsHost ? `<span class="crownMini" title="Hôte du salon">${CROWN}</span>` : ''}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
     ${isFriend(partner.pid) ? '<span class="friendTag">Ami ✓</span>' : `<button type="button" class="addFriend" id="addFriend" ${friendReqSent ? 'disabled' : ''}>${friendReqSent ? 'Demande envoyée' : '+ Ajouter en ami'}</button>`}`;
 }
