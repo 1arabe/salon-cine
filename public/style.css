@@ -252,7 +252,12 @@ dialog h2{margin:0;font-size:22px}
 .roleBtn:hover{background:var(--accSoft);border-color:rgba(139,124,246,.6)}
 .roleBtn.host{background:linear-gradient(135deg,var(--acc),#6e5ce6);border-color:transparent;color:#fff}
 .roleBtn.host:hover{background:linear-gradient(135deg,var(--acc2),var(--acc))}
-.roleBtn .rIco{font-size:24px;line-height:1}
+.roleBtn .rIco{width:46px;height:46px;border-radius:13px;background:#15101f;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.rIco svg,.miniIco svg{stroke:none}
+.icoHouse{width:28px;height:28px;fill:#8b4df3}
+.icoDice{width:32px;height:32px}
+.miniIco{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#15101f}
+.miniIco .icoHouse{width:16px;height:16px}
 .rTxt{display:flex;flex-direction:column;gap:3px}
 .rTxt b{font-size:16.5px;font-weight:700}
 .rTxt small{font-size:12.5px;line-height:1.35;opacity:.85}
