@@ -27,12 +27,12 @@ const str = (v, n) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').sli
 const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59', '#f4f4f4'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
 
-const users = new Map();     // socket.id -> { id, cid, name, color, tags, blocked:Set, partner, pair, searchingSince }
-const waiting = [];          // socket ids en recherche
-const pairs = new Map();     // pairId -> { a, b, video, playback, lastCd }
+const users = new Map();     // socket.id -> { id, cid, name, color, blocked:Set, role, room, partner, ... }
+const waiting = [];          // visiteurs qui cherchent un salon
+const rooms = new Map();     // roomId -> { id, host, members:[socket.id], video, ended, queue, playback, startedAt }
 const reports = new Map();   // cid -> Set(cid des personnes qui ont signalé)
 const bans = new Map();      // cid -> fin de l'exclusion
-let pairSeq = 0;
+let roomSeq = 0;
 
 function ytId(u) {
   try {
@@ -121,62 +121,80 @@ function canMatch(a, b) {
   return a.id !== b.id && a.cid !== b.cid && !a.blocked.has(b.cid) && !b.blocked.has(a.cid) && a.last !== b.cid && b.last !== a.cid;
 }
 
-function tryMatch(u) {
-  // D'abord quelqu'un qui a un centre d'intérêt en commun, sinon n'importe qui
-  let best = -1, bestScore = -1;
-  for (let i = 0; i < waiting.length; i++) {
-    const o = users.get(waiting[i]);
-    if (!o || !canMatch(u, o)) continue;
-    const common = u.tags.filter((t) => o.tags.includes(t)).length;
-    const waited = Date.now() - o.searchingSince;
-    const score = common * 10 + Math.min(waited / 1000, 9);
-    if (common === 0 && u.tags.length && o.tags.length && waited < 4000) continue; // on laisse 4 s pour trouver un intérêt commun
-    if (score > bestScore) { best = i; bestScore = score; }
+// ---------- Salons ----------
+const roomOf = (u) => (u && u.room ? rooms.get(u.room) : null);
+const emitRoom = (r, ev, data) => { for (const x of r.members) io.to(x).emit(ev, data); };
+const roomState = (r) => ({ video: r.video, playback: r.playback, queue: r.queue, hosted: !!r.host });
+function newRoom(host) {
+  const r = { id: 'r' + ++roomSeq, host: host ? host.id : null, members: [], video: null, ended: false, queue: [], qSeq: 0, playback: { playing: false, t: 0, at: Date.now() }, startedAt: Date.now() };
+  rooms.set(r.id, r);
+  return r;
+}
+// L'hôte ouvre son salon et attend des visiteurs
+function openRoom(h) {
+  leaveRoom(h, 'left');
+  unqueue(h.id);
+  const r = newRoom(h);
+  r.members.push(h.id); h.room = r.id; h.role = 'host';
+  io.to(h.id).emit('hosting', { room: roomState(r), now: Date.now() });
+  fillRoom(r);
+}
+// Met deux personnes dans le même salon
+function joinRoom(v, r, friends) {
+  const other = users.get(r.members[0]);
+  r.members.push(v.id); v.room = r.id;
+  r.startedAt = Date.now();
+  for (const [x, y] of [[v, other], [other, v]]) {
+    x.partner = y.id; x.voice = false; x.friendReqFrom = null;
+    io.to(x.id).emit('matched', { partner: publicUser(y), role: r.host === x.id ? 'host' : r.host ? 'visitor' : 'friend', friends: !!friends, room: roomState(r), now: Date.now() });
   }
-  if (best < 0) return false;
-  const o = users.get(waiting.splice(best, 1)[0]);
-  makePair(u, o, false);
+}
+const isOpen = (r) => !!r.host && r.members.length === 1;
+// Un visiteur tombe au hasard sur un salon libre
+function tryMatch(v) {
+  const open = [...rooms.values()].filter((r) => isOpen(r) && canMatch(v, users.get(r.host)));
+  if (!open.length) return false;
+  joinRoom(v, open[Math.floor(Math.random() * open.length)], false);
   return true;
 }
-
-function sendQueue(p, added) {
-  for (const x of [p.a, p.b]) io.to(x).emit('queue', { queue: p.queue, added });
+// Un salon se libère : on y envoie un visiteur qui attend
+function fillRoom(r) {
+  if (!rooms.has(r.id) || !isOpen(r)) return;
+  const h = users.get(r.host);
+  const i = waiting.findIndex((id) => { const v = users.get(id); return v && canMatch(v, h); });
+  if (i < 0) return;
+  const v = users.get(waiting.splice(i, 1)[0]);
+  joinRoom(v, r, false);
 }
+function search(v) {
+  if (v.room) return;
+  v.role = 'visitor';
+  unqueue(v.id);
+  v.searchingSince = Date.now();
+  if (!tryMatch(v)) waiting.push(v.id);
+}
+// Quelqu'un quitte son salon. Si c'est l'hôte, le salon ferme ; si c'est le visiteur, l'hôte reste et attend le suivant.
+function leaveRoom(u, reason, notify = true) {
+  const r = roomOf(u);
+  if (!r) return;
+  const o = partnerOf(u);
+  r.members = r.members.filter((x) => x !== u.id);
+  u.room = null; u.partner = null; u.voice = false;
+  if (o) {
+    o.partner = null; o.voice = false;
+    o.last = u.cid; u.last = o.cid; // pas de re-rencontre immédiate
+  }
+  const hostStays = !!o && r.host === o.id;
+  if (!hostStays) { rooms.delete(r.id); if (o) o.room = null; }
+  if (o && notify) io.to(o.id).emit('partner-left', { reason, stay: hostStays, name: u.name });
+  if (hostStays) setTimeout(() => fillRoom(r), 1500);
+}
+function sendQueue(p, added) { emitRoom(p, 'queue', { queue: p.queue, added }); }
 function playItem(p, item, autoplay, skippedBy) {
   p.video = { id: item.id, title: item.title, by: item.by };
   p.ended = false;
   p.playback = { playing: !!autoplay, t: 0, at: Date.now() };
-  for (const x of [p.a, p.b]) io.to(x).emit('video', { video: p.video, playback: p.playback, queue: p.queue, skippedBy, now: Date.now() });
-}
-
-function makePair(u, o, friends) {
-  const pairId = 'p' + ++pairSeq;
-  const pair = { a: u.id, b: o.id, video: null, ended: false, queue: [], qSeq: 0, playback: { playing: false, t: 0, at: Date.now() }, lastCd: 0, startedAt: Date.now() };
-  pairs.set(pairId, pair);
-  for (const [x, y] of [[u, o], [o, u]]) {
-    x.partner = y.id; x.pair = pairId; x.voice = false; x.friendReqFrom = null;
-    const common = x.tags.filter((t) => y.tags.includes(t));
-    io.to(x.id).emit('matched', { partner: publicUser(y), common, friends, now: Date.now() });
-  }
-}
-
-function search(u) {
-  if (u.partner) return;
-  unqueue(u.id);
-  u.searchingSince = Date.now();
-  if (!tryMatch(u)) waiting.push(u.id);
-}
-
-function endPair(u, reason) {
-  const p = partnerOf(u);
-  const pairId = u.pair;
-  u.partner = null; u.pair = null; u.voice = false;
-  if (pairId) pairs.delete(pairId);
-  if (p) {
-    p.partner = null; p.pair = null; p.voice = false;
-    p.last = u.cid; u.last = p.cid; // pas de re-rencontre immédiate
-    io.to(p.id).emit('partner-left', reason);
-  }
+  emitRoom(p, 'video', { video: p.video, playback: p.playback, queue: p.queue, skippedBy, now: Date.now() });
 }
 
 // Les personnes en attente retentent régulièrement (pour élargir aux gens sans intérêt commun)
@@ -189,6 +207,8 @@ setInterval(() => {
     if (!tryMatch(u)) waiting.push(id);
   }
 }, 1500);
+// Nombre de salons ouverts (affiché aux visiteurs qui cherchent)
+setInterval(() => io.emit('rooms', [...rooms.values()].filter(isOpen).length), 5000);
 setInterval(() => io.emit('online', online()), 10000);
 
 function logReport(entry) {
@@ -199,20 +219,21 @@ function logReport(entry) {
 io.on('connection', (s) => {
   let u = null;
   let lastChat = 0, lastNext = 0, lastReact = 0;
-  const pairOf = () => (u && u.pair ? pairs.get(u.pair) : null);
+  const pairOf = () => roomOf(u);
+  const isHost = () => { const r = roomOf(u); return !!r && r.host === u.id; };
   const toPartner = (ev, data) => { const p = partnerOf(u); if (p) io.to(p.id).emit(ev, data); };
 
   s.emit('online', online());
 
   s.on('hello', (d, cb) => {
-    if (typeof cb !== 'function' || (u && (u.partner || waiting.includes(u.id)))) return;
+    if (typeof cb !== 'function' || (u && (u.room || waiting.includes(u.id)))) return;
     const cid = str(d && d.cid, 40) || s.id;
     if (isBanned(cid)) return cb({ error: 'Tu as été exclu temporairement après plusieurs signalements. Réessaie demain.' });
     if (!(d && d.adult === true)) return cb({ error: 'vybe est réservé aux personnes de 18 ans et plus.' });
     const name = str(d.name, 20) || 'Inconnu';
     const tags = Array.isArray(d.tags) ? [...new Set(d.tags.map((t) => str(t, 20).toLowerCase()).filter(Boolean))].slice(0, 5) : [];
     const blocked = new Set(Array.isArray(d.blocked) ? d.blocked.slice(0, 200).map((x) => str(x, 40)) : []);
-    u = { id: s.id, cid, name, color: COLORS.includes(d.color) ? d.color : COLORS[0], tags, blocked, photo: cleanPhoto(d.photo), invisible: !!d.invisible, pid: pubId(cid), friendReqFrom: null, partner: null, pair: null, last: null, voice: false, searchingSince: 0 };
+    u = { id: s.id, cid, name, color: COLORS.includes(d.color) ? d.color : COLORS[0], tags, blocked, photo: cleanPhoto(d.photo), invisible: !!d.invisible, pid: pubId(cid), friendReqFrom: null, role: 'visitor', room: null, partner: null, last: null, voice: false, searchingSince: 0 };
     const old = users.get(s.id);
     if (old) { u.last = old.last; old.blocked.forEach((c) => u.blocked.add(c)); }
     users.set(s.id, u);
@@ -223,15 +244,18 @@ io.on('connection', (s) => {
   s.on('time', (...a) => { const cb = a[a.length - 1]; if (typeof cb === 'function') cb(Date.now()); });
 
   s.on('search', () => { if (u) search(u); });
+  s.on('host-open', () => { if (u) openRoom(u); });
+  // Hôte : renvoie le visiteur actuel. Visiteur : passe à un autre salon.
   s.on('next', () => {
     if (!u || Date.now() - lastNext < 1200) return;
     const p = pairOf();
-    if (p && Date.now() - p.startedAt < SKIP_COOLDOWN - 500) return s.emit('next-wait'); // petite marge pour le réseau
+    if (p && u.partner && Date.now() - p.startedAt < SKIP_COOLDOWN - 500) return s.emit('next-wait'); // petite marge pour le réseau
     lastNext = Date.now();
-    endPair(u, 'next');
+    if (isHost()) { const v = partnerOf(u); if (v) { leaveRoom(v, 'kicked', false); io.to(v.id).emit('partner-left', { reason: 'kicked', stay: false, name: u.name }); } return; }
+    leaveRoom(u, 'next');
     search(u);
   });
-  s.on('stop', () => { if (!u) return; unqueue(u.id); endPair(u, 'stop'); });
+  s.on('stop', () => { if (!u) return; unqueue(u.id); leaveRoom(u, 'stop'); });
 
   // ---------- Chat ----------
   s.on('chat', (text) => {
@@ -295,7 +319,7 @@ io.on('connection', (s) => {
     const p = pairOf(); if (!p || !p.video || p.ended || (vid && vid !== p.video.id)) return; // les 2 navigateurs l'envoient : on ne le traite qu'une fois
     p.ended = true;
     p.playback = { playing: false, t: 0, at: Date.now() };
-    if (p.queue.length) { const cur = p.video; setTimeout(() => { if (pairs.get(u && u.pair) === p && p.video === cur) playItem(p, p.queue.shift(), true); }, 1200); }
+    if (p.queue.length) { const cur = p.video; setTimeout(() => { if (rooms.get(p.id) === p && p.video === cur) playItem(p, p.queue.shift(), true); }, 1200); }
   });
 
   // ---------- Vocal 1 contre 1 ----------
@@ -324,17 +348,21 @@ io.on('connection', (s) => {
       io.to(p.id).emit('banned', 'Tu as été exclu temporairement après plusieurs signalements.');
       io.sockets.sockets.get(p.id)?.disconnect(true);
     }
-    endPair(u, 'report');
     s.emit('info', 'Merci, la personne a été signalée et tu ne la recroiseras plus.');
-    search(u);
+    removePartner('report');
   });
   s.on('block', () => {
     const p = partnerOf(u); if (!p) return;
     u.blocked.add(p.cid);
     s.emit('blocked', p.cid);
-    endPair(u, 'next');
-    search(u);
+    removePartner('next');
   });
+  // Après un signalement ou un blocage : l'hôte garde son salon, le visiteur part ailleurs
+  function removePartner(reason) {
+    const p = partnerOf(u); if (!p) return;
+    if (isHost()) { leaveRoom(p, reason, false); io.to(p.id).emit('partner-left', { reason: 'kicked', stay: false, name: u.name }); }
+    else { leaveRoom(u, reason); search(u); }
+  }
 
   // ---------- Amis ----------
   s.on('presence', (on) => { if (u) u.invisible = !on; });
@@ -384,8 +412,22 @@ io.on('connection', (s) => {
     if (!inv || !from || from.pid !== d.pid || Date.now() - inv.at > INVITE_MS) return s.emit('info', 'Cette invitation a expiré.');
     invites.delete(u.id);
     if (!d.yes) return io.to(from.id).emit('invite-declined', { name: u.name });
-    for (const x of [u, from]) { unqueue(x.id); endPair(x, 'left'); }
-    makePair(from, u, true);
+    // On se retrouve dans le salon de celui qui est hôte (son visiteur actuel part), sinon dans un salon à deux
+    let r = null, guest = null;
+    for (const [h, g] of [[from, u], [u, from]]) {
+      const hr = roomOf(h);
+      if (hr && hr.host === h.id) { r = hr; guest = g; break; }
+    }
+    if (r) {
+      const host = users.get(r.host), cur = partnerOf(host);
+      if (cur && cur !== guest) { leaveRoom(cur, 'kicked', false); io.to(cur.id).emit('partner-left', { reason: 'kicked', stay: false, name: host.name }); }
+      if (partnerOf(guest) !== host) { unqueue(guest.id); leaveRoom(guest, 'left'); } else return;
+      joinRoom(guest, r, true);
+    } else {
+      for (const x of [u, from]) { unqueue(x.id); leaveRoom(x, 'left'); }
+      r = newRoom(null); r.members.push(from.id); from.room = r.id;
+      joinRoom(u, r, true);
+    }
   });
 
   s.on('disconnect', () => {
@@ -393,7 +435,7 @@ io.on('connection', (s) => {
     if (byPid.get(u.pid) === s.id) byPid.delete(u.pid);
     invites.delete(s.id);
     unqueue(u.id);
-    endPair(u, 'left');
+    leaveRoom(u, 'left');
     users.delete(s.id);
   });
 });
