@@ -38,7 +38,7 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;paddin
 .startCard{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:8px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .startCard>label{font-size:14px;color:var(--dim);margin-top:6px}
 .photoRow{display:flex;gap:14px;align-items:center;margin-bottom:4px}
-.photoPick{width:72px;height:72px;min-height:72px;padding:0;border-radius:50%;background:var(--bg2);border:2px dashed var(--line2);color:var(--dim);overflow:hidden;flex:none}
+.photoPick{width:72px;height:72px;min-height:72px;padding:0;border-radius:50%;background:var(--bg2);border:0;color:var(--dim);flex:none}
 .photoPick:hover{background:var(--panel2);border-color:var(--acc)}
 .photoPick img{width:100%;height:100%;object-fit:cover}
 .photoPick svg{width:26px;height:26px}
@@ -240,6 +240,30 @@ dialog h2{margin:0;font-size:22px}
 .reason{display:flex;gap:10px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
 .reason input{accent-color:var(--acc);width:18px;height:18px}
 #overlay{display:none}
+
+/* Choix hôte / visiteur */
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.roleBtn{flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;gap:6px;padding:14px;min-height:118px;border-radius:18px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);font-weight:500}
+.roleBtn:hover{background:var(--accSoft);border-color:rgba(139,124,246,.6)}
+.roleBtn.host{background:linear-gradient(135deg,var(--acc),#6e5ce6);border-color:transparent;color:#fff}
+.roleBtn.host:hover{background:linear-gradient(135deg,var(--acc2),var(--acc))}
+.roleBtn .rIco{font-size:24px;line-height:1}
+.rTxt{display:flex;flex-direction:column;gap:3px}
+.rTxt b{font-size:16.5px;font-weight:700}
+.rTxt small{font-size:12.5px;line-height:1.35;opacity:.85}
+@media(max-width:420px){.roles{grid-template-columns:1fr}.roleBtn{min-height:0;flex-direction:row;align-items:center}}
+.searching .row{justify-content:center}
+/* Avatars bonhommes */
+.av.bh{overflow:hidden;padding:0}
+.av.bh svg{width:100%;height:100%;stroke:none}
+.photoPick{position:relative;overflow:visible}
+.photoPick #photoPh{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden}
+.photoPick #photoPh svg{width:100%;height:100%;stroke:none}
+.photoPick #photoImg{border-radius:50%}
+.camBadge{position:absolute;right:-4px;bottom:-4px;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;border:2px solid var(--panel)}
+.camBadge svg{width:15px;height:15px}
+.waitAv{background:var(--panel2);border:2px dashed var(--line2);position:relative}
+.spinRing{width:22px;height:22px;border:2.5px solid var(--line2);border-top-color:var(--acc2);border-radius:50%;animation:rot .9s linear infinite}
 
 /* Réglages (thème, statut) */
 .topRight{display:flex;align-items:center;gap:8px;position:relative}

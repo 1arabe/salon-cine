@@ -48,10 +48,10 @@
 
     <form class="startCard" id="startForm">
       <div class="photoRow">
-        <button type="button" class="photoPick" id="photoPick" aria-label="Choisir une photo de profil"><img id="photoImg" alt="" class="hide"><span id="photoPh"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button>
+        <button type="button" class="photoPick" id="photoPick" aria-label="Choisir une photo de profil"><img id="photoImg" alt="" class="hide"><span id="photoPh"></span><i class="camBadge"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i></button>
         <div class="photoTxt">
           <b>Photo de profil</b>
-          <span class="dim">Facultatif. Seule la personne avec qui tu parles la voit.</span>
+          <span class="dim">Facultatif. Sans photo, tu as ton petit bonhomme.</span>
           <div class="row"><button type="button" class="link" id="photoChange">Choisir une photo</button><button type="button" class="link hide" id="photoRemove">Retirer</button></div>
         </div>
         <input type="file" id="photoFile" accept="image/*" hidden>
@@ -61,7 +61,10 @@
       <label>Ta couleur</label>
       <div class="colors" id="colors"></div>
       <label class="check"><input type="checkbox" id="adult"> <span>J'ai <b>18 ans ou plus</b> et j'accepte les <button type="button" class="link" id="rulesBtn">règles de vybe</button></span></label>
-      <button id="startBtn" class="big">Commencer</button>
+      <div class="roles">
+        <button type="submit" class="roleBtn host" id="hostBtn" data-role="host"><span class="rIco">🏠</span><span class="rTxt"><b>Ouvrir mon salon</b><small>Hôte : tu regardes tes vidéos, les visiteurs viennent à toi</small></span></button>
+        <button type="submit" class="roleBtn" id="startBtn" data-role="visitor"><span class="rIco">🎲</span><span class="rTxt"><b>Rejoindre un salon</b><small>Visiteur : tu entres au hasard chez quelqu’un</small></span></button>
+      </div>
       <div class="err" id="homeErr" role="alert"></div>
       <div class="friends hide" id="friendsBox">
         <div class="friendsHead"><b>Mes amis</b><span class="dim" id="friendsHint">Invite un ami en ligne pour regarder ensemble</span></div>
@@ -141,9 +144,9 @@
 <!-- Recherche en cours -->
 <div class="searching hide" id="searching">
   <div class="radar"><i></i><i></i><i></i><span>✦</span></div>
-  <b>On cherche quelqu'un…</b>
-  <p class="dim" id="searchInfo">Avec n’importe qui, au hasard</p>
-  <button class="ghost" id="cancelSearch">Arrêter</button>
+  <b>On cherche un salon…</b>
+  <p class="dim" id="searchInfo">Tu vas entrer au hasard chez quelqu’un</p>
+  <div class="row"><button class="ghost" id="cancelSearch">Arrêter</button><button class="ghost" id="becomeHost">🏠 Ouvrir mon salon à la place</button></div>
 </div>
 
 <!-- Règles -->

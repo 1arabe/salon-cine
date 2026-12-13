@@ -22,13 +22,37 @@ function renderColors() {
   $('colors').innerHTML = COLORS.map((c) => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Couleur ${c}" aria-pressed="${c === profile.color}"></button>`).join('');
 }
 renderColors();
-$('colors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; profile.color = b.dataset.c; save(); renderColors(); });
-$('name').addEventListener('input', () => { profile.name = $('name').value.trim(); save(); });
+$('colors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; profile.color = b.dataset.c; save(); renderColors(); if (typeof renderPhoto === 'function') renderPhoto(); });
+$('name').addEventListener('input', () => { profile.name = $('name').value.trim(); save(); renderPhoto(); });
+
+// ---------- Petits bonshommes (avatar par défaut) ----------
+function hashStr(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function bonhomme(seed, color) {
+  const h = hashStr(seed || '?');
+  const skin = ['#ffdcb8', '#f1c27d', '#d9a066', '#a8693f', '#7a4a2a'][h % 5];
+  const hairC = ['#2b2238', '#5a3825', '#e0b44c', '#b0452e', '#1d1d1d', '#e8e4ef'][(h >> 3) % 6];
+  const style = (h >> 6) % 5;
+  const shirt = color === '#f4f4f4' ? 'rgba(0,0,0,.22)' : 'rgba(255,255,255,.88)';
+  const hair = [
+    '',
+    `<path d="M19 26a13 13 0 0 1 26 0c-3-5-8-7-13-7s-10 2-13 7z" fill="${hairC}"/>`,
+    `<path d="M19 25l3-8 4 5 3-7 3 6 3-6 3 7 4-5 3 8c-4-3-9-4-13-4s-9 1-13 4z" fill="${hairC}"/>`,
+    `<path d="M18 30c-1-10 5-17 14-17s15 7 14 17c-2-6-4-9-5-9-4 3-13 3-18 0-1 0-3 3-5 9z" fill="${hairC}"/><path d="M18 30c0 6 1 10 3 12h-4c-2-3-2-8 1-12zM46 30c0 6-1 10-3 12h4c2-3 2-8-1-12z" fill="${hairC}"/>`,
+    `<circle cx="32" cy="12" r="5" fill="${hairC}"/><path d="M19 26a13 13 0 0 1 26 0c-3-4-8-6-13-6s-10 2-13 6z" fill="${hairC}"/>`,
+  ][style];
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 66c0-14 10-22 22-22s22 8 22 22z" fill="${shirt}"/><circle cx="32" cy="28" r="13" fill="${skin}"/>${hair}<circle cx="27" cy="29" r="1.8" fill="#2b2238"/><circle cx="37" cy="29" r="1.8" fill="#2b2238"/><path d="M27.5 34q4.5 3.5 9 0" fill="none" stroke="#2b2238" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+}
+// Photo si la personne en a mis une, sinon son petit bonhomme
+function avatar(p, size = 'big') {
+  if (p.photo) return `<img class="av ${size} photo" alt="" src="${esc(p.photo)}" style="border-color:${esc(p.color)}">`;
+  return `<span class="av ${size} bh" style="background:${esc(p.color)}">${bonhomme(p.name, p.color)}</span>`;
+}
 
 // ---------- Photo de profil ----------
 function renderPhoto() {
   const has = !!profile.photo;
   $('photoImg').classList.toggle('hide', !has); $('photoPh').classList.toggle('hide', has);
+  $('photoPh').innerHTML = bonhomme(profile.name, profile.color); $('photoPick').style.background = has ? '' : profile.color;
   if (has) $('photoImg').src = profile.photo;
   $('photoRemove').classList.toggle('hide', !has);
   $('photoChange').textContent = has ? 'Changer' : 'Choisir une photo';
@@ -91,7 +115,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('setting
 const NO_SERVER = typeof io === 'undefined';
 const socket = NO_SERVER ? { on() {}, emit() {}, connected: false } : io();
 if (NO_SERVER) $('noServer').classList.remove('hide');
-let offset = 0, ready = false, state = 'home'; // home | searching | matched
+let offset = 0, ready = false, state = 'home', role = 'visitor'; // state : home | searching | hosting (hôte seul) | matched | leaving
 const now = () => Date.now() + offset;
 function syncClock() { if (!socket.connected) return; const t0 = Date.now(); socket.emit('time', (srv) => { offset = srv - (t0 + Date.now()) / 2; }); }
 setInterval(syncClock, 30000);
@@ -110,10 +134,11 @@ $('startForm').addEventListener('submit', (e) => {
   if (NO_SERVER || !socket.connected) { $('homeErr').textContent = 'Impossible de joindre le serveur. Recharge la page.'; return; }
   store.set('vybe-adult', true);
   $('homeErr').textContent = '';
-  hello(startSearch); // renvoie le profil à jour (pseudo, photo)
+  const want = (e.submitter && e.submitter.dataset.role) || 'visitor';
+  hello(want === 'host' ? startHosting : startSearch); // renvoie le profil à jour (pseudo, photo)
 });
 socket.on('connect', () => {
-  if (ready || state !== 'home') { ready = false; hello(() => { if (state !== 'home') startSearch(); }); }
+  if (ready || state !== 'home') { ready = false; hello(() => { if (state === 'home') return; if (role === 'host') startHosting(); else startSearch(); }); }
   else if (profile.name && store.get('vybe-adult', false)) hello(); // pour que tes amis puissent t'inviter depuis l'accueil
 });
 socket.on('disconnect', () => { if (state !== 'home') showBanner('Connexion perdue… reconnexion en cours.'); });
@@ -123,12 +148,37 @@ socket.on('info', (m) => showBanner(m, 3500));
 
 // ---------- États ----------
 function startSearch() {
-  state = 'searching';
+  state = 'searching'; role = 'visitor';
   leaveMatchUi();
   $('home').classList.add('hide'); $('chatroom').classList.remove('hide');
   $('searching').classList.remove('hide'); replay($('searching'), 'viewIn');
-  $('searchInfo').textContent = 'Avec n’importe qui, au hasard';
+  renderRoomsInfo();
   socket.emit('search');
+}
+// Visiteur : combien de salons sont ouverts en ce moment
+let openRooms = null;
+socket.on('rooms', (n) => { openRooms = n; renderRoomsInfo(); });
+function renderRoomsInfo() {
+  $('searchInfo').textContent = openRooms === 0 ? 'Aucun salon libre pour l’instant… dès qu’un hôte en ouvre un, tu y entres.' : 'Tu vas entrer au hasard chez quelqu’un';
+}
+$('becomeHost').addEventListener('click', () => { socket.emit('stop'); startHosting(); });
+// Hôte : ouvre son salon et attend les visiteurs
+function startHosting() {
+  state = 'hosting'; role = 'host';
+  leaveMatchUi();
+  $('home').classList.add('hide'); $('chatroom').classList.remove('hide'); $('searching').classList.add('hide');
+  $('chat').innerHTML = '';
+  renderWaiting();
+  sys('Ton salon est ouvert ✦ Lance une vidéo : les visiteurs arriveront en plein dedans.');
+  socket.emit('host-open');
+}
+socket.on('hosting', ({ room, now: srv }) => { offset = srv - Date.now(); if (room && room.video) { video = room.video; playback = room.playback; renderStage(); renderNow(); } });
+function renderWaiting() {
+  partner = null;
+  $('partner').innerHTML = `<span class="av big waitAv"><span class="spinRing"></span></span>
+    <div class="pinfo"><b>En attente d’un visiteur…</b><span class="dim">Ton salon est ouvert · les visiteurs arrivent au hasard</span></div>`;
+  clearInterval(coolTimer); disarmNext();
+  $('nextBtn').classList.add('cool'); $('nextTxt').textContent = 'En attente…';
 }
 function toHome(msg) {
   state = 'home';
@@ -139,7 +189,7 @@ function toHome(msg) {
   refreshFriends();
 }
 $('cancelSearch').addEventListener('click', () => { socket.emit('stop'); toHome(); });
-$('stopBtn').addEventListener('click', () => { socket.emit('stop'); toHome(); });
+$('stopBtn').addEventListener('click', () => { socket.emit('stop'); toHome(role === 'host' ? 'Ton salon est fermé.' : ''); });
 // « Suivant » demande une confirmation (2e appui dans les 3 s) pour éviter les skips par erreur
 let nextArmed = 0, nextTimer = null;
 function disarmNext() { nextArmed = 0; clearTimeout(nextTimer); $('nextBtn').classList.remove('confirm'); $('nextTxt').textContent = 'Suivant'; }
@@ -160,7 +210,12 @@ socket.on('next-wait', () => { if (state === 'searching') setTimeout(() => socke
 $('nextBtn').addEventListener('click', () => {
   if (state !== 'matched') return;
   if (Date.now() - matchedAt < SKIP_COOLDOWN) { replay($('nextBtn'), 'shake'); return; }
-  if (Date.now() < nextArmed) { disarmNext(); socket.emit('next'); startSearch(); return; }
+  if (Date.now() < nextArmed) {
+    disarmNext(); socket.emit('next');
+    if (role === 'host') { const n = partner ? partner.name : 'Le visiteur'; state = 'hosting'; voiceOff(true); renderWaiting(); sys(`Tu as fait sortir ${n}. En attente du prochain visiteur…`); }
+    else startSearch();
+    return;
+  }
   nextArmed = Date.now() + 3000;
   $('nextBtn').classList.add('confirm'); $('nextTxt').textContent = 'Sûr ? Confirme';
   clearTimeout(nextTimer); nextTimer = setTimeout(disarmNext, 3000);
@@ -168,10 +223,14 @@ $('nextBtn').addEventListener('click', () => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fsOn) { exitFs(); return; } if (e.key === 'Escape' && state === 'matched' && !document.querySelector('dialog[open]')) $('nextBtn').click(); });
 
 let partner = null, video = null, playback = { playing: false, t: 0, at: 0 };
-socket.on('matched', ({ partner: p, friends, now: srv }) => {
+socket.on('matched', ({ partner: p, role: r, friends, room, now: srv }) => {
   offset = srv - Date.now();
-  if (state !== 'searching') leaveMatchUi();
-  state = 'matched'; partner = p; video = null; playback = { playing: false, t: 0, at: now() };
+  const keepRoom = r === 'host' && state === 'hosting'; // l'hôte garde sa vidéo et sa file
+  if (keepRoom) { friendReqSent = false; disarmNext(); voiceOff(true); }
+  else if (state !== 'searching') leaveMatchUi();
+  role = r === 'host' ? 'host' : 'visitor';
+  state = 'matched'; partner = p;
+  if (!keepRoom) { video = room && room.video; playback = (room && room.playback) || { playing: false, t: 0, at: now() }; queue = (room && room.queue) || []; }
   $('home').classList.add('hide'); $('chatroom').classList.remove('hide');
   $('searching').classList.add('hide');
   if ($('inviteDlg').open) $('inviteDlg').close();
@@ -180,14 +239,22 @@ socket.on('matched', ({ partner: p, friends, now: srv }) => {
   renderPartner(false);
   replay($('partner'), 'viewIn');
   startCooldown();
-  sys(friends ? `Tu es avec ton ami ${p.name} ✦` : `Tu parles maintenant avec ${p.name}. Dites bonjour !`);
-  renderStage(); renderNow();
+  sys(friends ? `Tu es avec ton ami ${p.name} ✦` : r === 'host' ? `${p.name} vient d’entrer dans ton salon. Dis bonjour !` : `Tu es dans le salon de ${p.name}. Dis bonjour !`);
+  if (!keepRoom) { renderStage(); renderNow(); renderQueue(); }
+  if (video && !keepRoom) sys(`En cours : « ${video.title} »`);
   $('msg').focus();
 });
-socket.on('partner-left', (reason) => {
+socket.on('partner-left', (d) => {
   if (state !== 'matched') return;
+  const { reason, stay } = typeof d === 'string' ? { reason: d } : d || {};
   const n = partner ? partner.name : 'La personne';
-  sys(reason === 'left' ? `${n} s'est déconnecté.` : `${n} est passé à quelqu'un d'autre.`);
+  if (stay) { // je suis l'hôte : je garde mon salon
+    state = 'hosting'; voiceOff(true); friendReqSent = false;
+    sys(reason === 'left' ? `${n} s’est déconnecté. En attente du prochain visiteur…` : `${n} est parti. En attente du prochain visiteur…`);
+    renderWaiting();
+    return;
+  }
+  sys({ kicked: `${n} t’a fait sortir de son salon.`, stop: `${n} a fermé son salon.`, left: `${n} s’est déconnecté.` }[reason] || `${n} est parti.`);
   setTimeout(() => { if (state === 'leaving') startSearch(); }, 1600);
   state = 'leaving';
 });
@@ -209,7 +276,7 @@ function leaveMatchUi() {
 function renderPartner(voiceOn) {
   if (!partner) return;
   $('partner').innerHTML = `
-    ${partner.photo ? `<img class="av big photo" alt="Photo de ${esc(partner.name)}" src="${esc(partner.photo)}" style="border-color:${esc(partner.color)}">` : `<span class="av big" style="background:${esc(partner.color)}">${esc(partner.name.slice(0, 1).toUpperCase())}</span>`}
+    ${avatar(partner)}
     <div class="pinfo"><b>${esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
     ${isFriend(partner.pid) ? '<span class="friendTag">Ami ✓</span>' : `<button type="button" class="addFriend" id="addFriend" ${friendReqSent ? 'disabled' : ''}>${friendReqSent ? 'Demande envoyée' : '+ Ajouter en ami'}</button>`}`;
 }
@@ -251,7 +318,7 @@ function renderFriends() {
   $('friendList').innerHTML = list.map((f) => {
     const st = friendStatus[f.pid] || 'off';
     const label = { on: 'en ligne', busy: 'en train de regarder', off: 'hors ligne' }[st];
-    return `<div class="friend"><i class="dot ${st}"></i><span class="av small" style="background:${esc(f.color)}">${esc(f.name.slice(0, 1).toUpperCase())}</span>
+    return `<div class="friend"><i class="dot ${st}"></i>${avatar(f, 'small')}
       <span class="fname"><b>${esc(f.name)}</b><small>${label}</small></span>
       <button type="button" class="inviteBtn" data-pid="${esc(f.pid)}" ${st === 'off' ? 'disabled' : ''}>Inviter</button>
       <button type="button" class="iconBtn rmFriend" data-rm="${esc(f.pid)}" aria-label="Retirer ${esc(f.name)} de mes amis" title="Retirer">✕</button></div>`;
@@ -287,8 +354,8 @@ socket.on('invite-declined', ({ name }) => { pendingInvite = null; $('friendMsg'
 let inviteFrom = null, inviteTimer = null;
 socket.on('invite', (f) => {
   inviteFrom = f.pid;
-  $('inviteWho').innerHTML = `${f.photo ? `<img class="av big photo" alt="" src="${esc(f.photo)}" style="border-color:${esc(f.color)}">` : `<span class="av big" style="background:${esc(f.color)}">${esc(f.name.slice(0, 1).toUpperCase())}</span>`}
-    <div><b>${esc(f.name)}</b> t’invite à regarder YouTube ensemble${state === 'matched' ? '<br><span class="dim">Si tu acceptes, tu quittes la personne avec qui tu es.</span>' : ''}</div>`;
+  $('inviteWho').innerHTML = `${avatar(f)}
+    <div><b>${esc(f.name)}</b> t’invite à regarder YouTube ensemble${state === 'matched' || state === 'hosting' ? '<br><span class="dim">Si tu acceptes, tu quittes la personne avec qui tu es.</span>' : ''}</div>`;
   if (fsOn) exitFs();
   if (!$('inviteDlg').open) $('inviteDlg').showModal();
   clearTimeout(inviteTimer); inviteTimer = setTimeout(() => { if ($('inviteDlg').open) $('inviteDlg').close('no'); }, 60000);
@@ -395,7 +462,7 @@ const expected = () => (playback.playing ? Math.max(0, playback.t + (now() - pla
 // Un lien YouTube collé -> lancé directement ; sinon on cherche par titre
 const YT_LINK = /(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S+/i;
 function launch(url) {
-  if (state !== 'matched') { showBanner('Attends d’être avec quelqu’un pour lancer une vidéo.', 3000); return false; }
+  if (state !== 'matched' && state !== 'hosting') { showBanner('Attends d’être dans un salon pour lancer une vidéo.', 3000); return false; }
   socket.emit('video', url); closeResults(); $('link').value = ''; $('link').blur();
   return true;
 }
@@ -429,7 +496,7 @@ $('resClose').addEventListener('click', closeResults);
 let wentToYT = false;
 $('ytOut').addEventListener('click', () => { wentToYT = true; });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && wentToYT && state === 'matched') { wentToYT = false; $('pasteBar').classList.remove('hide'); }
+  if (document.visibilityState === 'visible' && wentToYT && (state === 'matched' || state === 'hosting')) { wentToYT = false; $('pasteBar').classList.remove('hide'); }
 });
 $('pasteClose').addEventListener('click', () => $('pasteBar').classList.add('hide'));
 $('pasteBtn').addEventListener('click', async () => {
@@ -590,9 +657,9 @@ $('reportDlg').addEventListener('close', () => {
   if ($('reportDlg').returnValue !== 'send' || state !== 'matched') return;
   const r = document.querySelector('input[name=reason]:checked');
   socket.emit('report', (r ? r.value : '') + ($('reportTxt').value.trim() ? ' — ' + $('reportTxt').value.trim() : ''));
-  startSearch();
+  if (role === 'host') { state = 'hosting'; voiceOff(true); renderWaiting(); } else startSearch();
 });
-$('blockBtn').addEventListener('click', () => { if (state === 'matched') { socket.emit('block'); startSearch(); showBanner('Personne bloquée : tu ne la recroiseras plus.', 3000); } });
+$('blockBtn').addEventListener('click', () => { if (state === 'matched') { socket.emit('block'); if (role === 'host') { state = 'hosting'; voiceOff(true); renderWaiting(); } else startSearch(); showBanner('Personne bloquée : tu ne la recroiseras plus.', 3000); } });
 socket.on('blocked', (cid) => { if (!profile.blocked.includes(cid)) { profile.blocked.push(cid); profile.blocked = profile.blocked.slice(-200); save(); } });
 
 // ---------- Bandeau ----------
