@@ -45,6 +45,21 @@ function ytId(u) {
     return id && /^[\w-]{11}$/.test(id) ? id : null;
   } catch { return null; }
 }
+// Twitch : live d'une chaîne, rediffusion (VOD) ou clip
+const TW_RESERVED = new Set(['directory', 'videos', 'settings', 'search', 'p', 'downloads', 'jobs', 'turbo', 'subscriptions', 'inventory', 'wallet', 'friends', 'messages', 'login', 'signup']);
+function twitchMedia(u) {
+  try {
+    const x = new URL(u);
+    const h = x.hostname.replace(/^(www|m|go)\./, '');
+    const parts = x.pathname.split('/').filter(Boolean);
+    if (h === 'clips.twitch.tv' && /^[\w-]{4,100}$/.test(parts[0] || '')) return { src: 'tw-clip', id: parts[0], title: 'Clip Twitch' };
+    if (h !== 'twitch.tv') return null;
+    if (parts[0] === 'videos' && /^\d{5,15}$/.test(parts[1] || '')) return { src: 'tw-vod', id: parts[1], title: `Rediffusion Twitch n° ${parts[1]}` };
+    if (parts[1] === 'clip' && /^[\w-]{4,100}$/.test(parts[2] || '')) return { src: 'tw-clip', id: parts[2], title: `Clip Twitch de ${parts[0]}` };
+    if (parts.length === 1 && /^\w{3,25}$/.test(parts[0]) && !TW_RESERVED.has(parts[0].toLowerCase())) return { src: 'tw-live', id: parts[0].toLowerCase(), title: `Live de ${parts[0]} sur Twitch` };
+  } catch {}
+  return null;
+}
 async function ytTitle(id) {
   try {
     const ctl = new AbortController();
@@ -103,7 +118,7 @@ async function ytSearch(q) {
 
 // Liens interdits dans le chat (anti-arnaque), sauf YouTube
 const LINK = /\b((https?:\/\/|www\.)\S+|\S+\.(com|fr|net|org|io|gg|me|ly|xyz|ru|info|biz|co|app|link|site|online|tk)\b\S*)/gi;
-const cleanChat = (t) => t.replace(LINK, (m) => (/youtu\.?be/i.test(m) ? m : '[lien retiré]'));
+const cleanChat = (t) => t.replace(LINK, (m) => (/youtu\.?be|twitch\.tv/i.test(m) ? m : '[lien retiré]'));
 
 const online = () => io.engine.clientsCount;
 const byPid = new Map();    // identifiant public -> socket.id (pour joindre ses amis)
@@ -191,7 +206,7 @@ function leaveRoom(u, reason, notify = true) {
 }
 function sendQueue(p, added) { emitRoom(p, 'queue', { queue: p.queue, added }); }
 function playItem(p, item, autoplay, skippedBy) {
-  p.video = { id: item.id, title: item.title, by: item.by };
+  p.video = { src: item.src || 'yt', id: item.id, title: item.title, by: item.by };
   p.ended = false;
   p.playback = { playing: !!autoplay, t: 0, at: Date.now() };
   emitRoom(p, 'video', { video: p.video, playback: p.playback, queue: p.queue, skippedBy, now: Date.now() });
@@ -277,11 +292,15 @@ io.on('connection', (s) => {
   // ---------- YouTube à deux ----------
   s.on('video', async (url) => {
     const p = pairOf(); if (!p) return;
-    const id = ytId(str(url, 400));
-    if (!id) return s.emit('err', 'Colle un lien YouTube valide (youtube.com ou youtu.be).');
-    const title = (await ytTitle(id)) || 'Vidéo YouTube';
+    url = str(url, 400);
+    let media = null;
+    const yid = ytId(url);
+    if (yid) media = { src: 'yt', id: yid, title: (await ytTitle(yid)) || 'Vidéo YouTube' };
+    else media = twitchMedia(url);
+    if (!media) return s.emit('err', 'Colle un lien YouTube (youtube.com, youtu.be) ou Twitch (chaîne, rediffusion ou clip).');
     if (pairOf() !== p) return;
-    const item = { qid: ++p.qSeq, id, title, by: u.name };
+    const { src, id, title } = media;
+    const item = { qid: ++p.qSeq, src, id, title, by: u.name };
     if (p.video && !p.ended) { // une vidéo est en cours -> file d'attente
       if (p.queue.length >= 25) return s.emit('err', 'La file d’attente est pleine (25 vidéos).');
       p.queue.push(item);
