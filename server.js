@@ -203,6 +203,51 @@ async function ytSearch(q) {
 const LINK = /\b((https?:\/\/|www\.)\S+|\S+\.(com|fr|net|org|io|gg|me|ly|xyz|ru|info|biz|co|app|link|site|online|tk)\b\S*)/gi;
 const cleanChat = (t) => t.replace(LINK, (m) => (/youtu\.?be|twitch\.tv/i.test(m) ? m : '[lien retiré]'));
 
+// ---------- GIFs : KLIPY (gratuit) ou GIPHY, clé dans les variables d'environnement ----------
+const KLIPY_KEY = (process.env.KLIPY_KEY || '').trim(), GIPHY_KEY = (process.env.GIPHY_KEY || '').trim();
+const GIF_PROVIDER = KLIPY_KEY ? 'KLIPY' : GIPHY_KEY ? 'GIPHY' : null;
+const GIF_HOST = /^https:\/\/[a-z0-9.-]+\//i; // l'URL doit venir de notre propre recherche (gifSeen), voir plus bas
+const gifSeen = new Map(); // seuls les GIFs que NOTRE serveur a proposés peuvent être envoyés dans le chat
+const gifCache = new Map();
+const rememberGif = (g) => { gifSeen.delete(g.url); gifSeen.set(g.url, { w: g.w, h: g.h }); if (gifSeen.size > 20000) gifSeen.delete(gifSeen.keys().next().value); };
+function deepMedia(o, depth = 0) { // secours si le format de réponse change : 1re URL .gif/.webp trouvée
+  if (!o || typeof o !== 'object' || depth > 4) return null;
+  if (typeof o.url === 'string' && /\.(gif|webp)(\?|$)/i.test(o.url)) return { url: o.url, w: o.width | 0, h: o.height | 0 };
+  for (const k of Object.keys(o)) { const r = deepMedia(o[k], depth + 1); if (r) return r; }
+  return null;
+}
+function klipyItem(it) {
+  if (!it || it.type === 'ad') return null;
+  const f = it.file || it.files || {};
+  for (const size of ['sm', 'md', 'xs', 'hd']) for (const fmt of ['gif', 'webp']) { const v = f[size] && f[size][fmt]; if (v && v.url) return { url: v.url, w: v.width | 0, h: v.height | 0 }; }
+  return deepMedia(f);
+}
+function giphyItem(it) {
+  const i = (it && it.images) || {};
+  const v = i.fixed_width || i.downsized || i.original;
+  return v && v.url ? { url: v.url, w: +v.width || 0, h: +v.height || 0 } : null;
+}
+async function gifSearch(q, uid) {
+  const key = q.toLowerCase();
+  const c = gifCache.get(key);
+  if (c && Date.now() - c.at < 10 * 60 * 1000) { c.items.forEach(rememberGif); return c.items; }
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    let url;
+    if (KLIPY_KEY) url = `https://api.klipy.com/api/v1/${encodeURIComponent(KLIPY_KEY)}/gifs/${q ? 'search' : 'trending'}?per_page=24&page=1&locale=fr&content_filter=medium&customer_id=${encodeURIComponent(uid)}${q ? '&q=' + encodeURIComponent(q) : ''}`;
+    else url = `https://api.giphy.com/v1/gifs/${q ? 'search' : 'trending'}?api_key=${encodeURIComponent(GIPHY_KEY)}&limit=24&rating=pg-13&lang=fr${q ? '&q=' + encodeURIComponent(q) : ''}`;
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) { console.warn('GIF', GIF_PROVIDER, r.status); return null; }
+    const j = await r.json();
+    const list = KLIPY_KEY ? (j && j.data && (Array.isArray(j.data.data) ? j.data.data : Array.isArray(j.data) ? j.data : [])) || [] : (j && j.data) || [];
+    const items = list.map(KLIPY_KEY ? klipyItem : giphyItem).filter((g) => g && GIF_HOST.test(g.url) && g.url.length < 600).slice(0, 24);
+    items.forEach(rememberGif);
+    if (gifCache.size > 400) gifCache.clear();
+    gifCache.set(key, { at: Date.now(), items });
+    return items;
+  } catch (e) { console.warn('GIF', e.message); return null; } finally { clearTimeout(t); }
+}
+
 const online = () => io.engine.clientsCount;
 const byPid = new Map();    // identifiant public -> socket.id (pour joindre ses amis)
 const invites = new Map();  // socket.id invité -> { from: socket.id, at }
@@ -337,7 +382,7 @@ io.on('connection', (s) => {
     if (old) { u.last = old.last; old.blocked.forEach((c) => u.blocked.add(c)); }
     users.set(s.id, u);
     byPid.set(u.pid, s.id);
-    cb({ ok: true, online: online(), pid: u.pid });
+    cb({ ok: true, online: online(), pid: u.pid, gifs: GIF_PROVIDER });
   });
 
   s.on('time', (...a) => { const cb = a[a.length - 1]; if (typeof cb === 'function') cb(Date.now()); });
@@ -363,6 +408,26 @@ io.on('connection', (s) => {
     if (Date.now() - lastChat < 500) return;
     lastChat = Date.now();
     const msg = { text: t, ts: Date.now() };
+    s.emit('chat', { ...msg, mine: true });
+    toPartner('chat', { ...msg, mine: false });
+  });
+  let lastGifSearch = 0;
+  s.on('gif-search', async (q, cb) => {
+    if (typeof cb !== 'function' || !u) return;
+    if (!GIF_PROVIDER) return cb({ error: 'Les GIFs ne sont pas encore activés.' });
+    q = str(q, 60);
+    if (Date.now() - lastGifSearch < 400) return cb({ error: 'Doucement 🙂' });
+    lastGifSearch = Date.now();
+    const items = await gifSearch(q, u.pid);
+    if (!items) return cb({ error: 'Les GIFs ne répondent pas. Réessaie.' });
+    cb({ items, by: GIF_PROVIDER });
+  });
+  s.on('gif', (url) => {
+    if (!u || !u.partner || typeof url !== 'string' || !GIF_HOST.test(url) || !gifSeen.has(url)) return;
+    if (Date.now() - lastChat < 500) return;
+    lastChat = Date.now();
+    const g = gifSeen.get(url);
+    const msg = { gif: { url, w: g.w, h: g.h }, ts: Date.now() };
     s.emit('chat', { ...msg, mine: true });
     toPartner('chat', { ...msg, mine: false });
   });
