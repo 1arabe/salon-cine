@@ -126,8 +126,10 @@
     <div id="chat" aria-live="polite"></div>
     <div class="typing" id="typing"></div>
     <div class="emojiPop hide" id="emojiPop"></div>
+    <div class="gifPop hide" id="gifPop"><div class="gifHead"><input type="search" id="gifQ" maxlength="60" placeholder="Chercher un GIF…" autocomplete="off" enterkeyhint="search"><span class="gifBy" id="gifBy"></span></div><div class="gifGrid" id="gifGrid"></div></div>
     <form id="chatForm">
       <button type="button" class="iconBtn" id="emojiBtn" aria-label="Émojis" title="Émojis"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14a5 5 0 0 0 8 0"/><circle cx="9" cy="10" r=".8"/><circle cx="15" cy="10" r=".8"/></svg></button>
+      <button type="button" class="gifBtn hide" id="gifBtn" aria-label="GIFs" title="GIFs">GIF</button>
       <input type="text" id="msg" maxlength="500" placeholder="Écris un message…" autocomplete="off">
       <button class="send" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z"/></svg></button>
     </form>

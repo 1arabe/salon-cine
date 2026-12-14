@@ -108,7 +108,7 @@ socket.on('online', (n) => { $('onlineCount').textContent = n.toLocaleString('fr
 function hello(cb) {
   socket.emit('hello', { cid: profile.cid, name: profile.name, color: profile.color, tags: [], blocked: profile.blocked, photo: profile.photo || null, invisible: !!profile.invisible, adult: true }, (res) => {
     if (!res || res.error) { toHome(res ? res.error : 'Connexion impossible.'); return; }
-    ready = true; myPid = res.pid; syncClock(); refreshFriends(); cb && cb();
+    ready = true; myPid = res.pid; gifsOn(res.gifs); syncClock(); refreshFriends(); cb && cb();
   });
 }
 $('startForm').addEventListener('submit', (e) => {
@@ -256,7 +256,7 @@ function leaveMatchUi() {
   if (yt && yt.destroy) try { yt.destroy(); } catch {}
   yt = null;
   $('stage').innerHTML = ''; $('nowBar').innerHTML = ''; $('typing').textContent = '';
-  $('emojiPop').classList.add('hide');
+  $('emojiPop').classList.add('hide'); closeGifs();
   $('pasteBar').classList.add('hide');
   closeResults();
   hideBanner();
@@ -387,11 +387,11 @@ function exitFs() {
 }));
 $('fsBtn').addEventListener('click', () => (fsOn ? exitFs() : enterFs()));
 // Messages qui apparaissent par-dessus la vidéo puis s'effacent
-function fsShow(text, kind, color, name) {
+function fsShow(text, kind, color, name, gifUrl) {
   if (!fsOn) return;
   const d = document.createElement('div'); d.className = 'fsLine ' + kind;
   if (name) { const b = document.createElement('b'); b.textContent = name + ' '; if (color) b.style.color = color; if (kind === 'theirs' && partnerIsHost) b.insertAdjacentHTML('afterbegin', `<span class="crownMini">${CROWN}</span>`); d.append(b); }
-  d.append(document.createTextNode(text));
+  if (gifUrl) { const im = new Image(); im.className = 'fsGif'; im.alt = 'GIF'; im.referrerPolicy = 'no-referrer'; im.src = gifUrl; d.append(im); } else d.append(document.createTextNode(text));
   $('fsMsgs').append(d);
   while ($('fsMsgs').children.length > 4) $('fsMsgs').firstChild.remove();
   setTimeout(() => d.classList.add('gone'), 6000);
@@ -412,12 +412,18 @@ socket.on('chat', (m) => {
   if (state !== 'matched' && state !== 'leaving') return;
   const d = document.createElement('div'); d.className = 'bubble ' + (m.mine ? 'mine' : 'theirs');
   if (!m.mine && partner) d.style.setProperty('--c', partner.color);
-  d.textContent = m.text;
+  if (m.gif) {
+    d.classList.add('gifMsg');
+    const im = new Image(); im.alt = 'GIF'; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer';
+    if (m.gif.w && m.gif.h) { im.width = m.gif.w; im.height = m.gif.h; }
+    im.addEventListener('load', () => { const c = $('chat'); if (c.scrollHeight - c.scrollTop - c.clientHeight < 400) c.scrollTop = c.scrollHeight; });
+    im.src = m.gif.url; d.append(im);
+  } else d.textContent = m.text;
   const t = document.createElement('time'); t.textContent = new Date(m.ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   d.append(t);
   $('chat').append(d); $('chat').scrollTop = $('chat').scrollHeight;
   if (!m.mine) $('typing').textContent = '';
-  fsShow(m.text, m.mine ? 'mine' : 'theirs', m.mine ? null : partner && partner.color, m.mine ? 'Toi' : partner && partner.name);
+  fsShow(m.gif ? 'GIF' : m.text, m.mine ? 'mine' : 'theirs', m.mine ? null : partner && partner.color, m.mine ? 'Toi' : partner && partner.name, m.gif && m.gif.url);
 });
 $('chatForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -432,7 +438,38 @@ socket.on('typing', () => {
   clearTimeout(typingTimer); typingTimer = setTimeout(() => ($('typing').textContent = ''), 3500);
 });
 $('emojiPop').innerHTML = EMOJIS.map((e) => `<button type="button" data-e="${e}">${e}</button>`).join('');
-$('emojiBtn').addEventListener('click', () => $('emojiPop').classList.toggle('hide'));
+$('emojiBtn').addEventListener('click', () => { closeGifs(); $('emojiPop').classList.toggle('hide'); });
+
+// ---------- GIFs ----------
+let gifQ = null, gifTimer = null, gifSeq = 0;
+function gifsOn(by) { $('gifBtn').classList.toggle('hide', !by); }
+function closeGifs() { $('gifPop').classList.add('hide'); $('gifBtn').classList.remove('on'); }
+function loadGifs(q) {
+  if (q === gifQ) return;
+  gifQ = q; const seq = ++gifSeq;
+  $('gifGrid').innerHTML = '<p class="gifInfo">Chargement…</p>';
+  socket.emit('gif-search', q, (r) => {
+    if (seq !== gifSeq) return;
+    if (!r || r.error || !r.items) { gifQ = null; $('gifGrid').innerHTML = `<p class="gifInfo">${esc((r && r.error) || 'Erreur.')}</p>`; return; }
+    if (r.by) $('gifBy').textContent = 'via ' + r.by;
+    if (!r.items.length) { $('gifGrid').innerHTML = '<p class="gifInfo">Aucun GIF trouvé 🤷</p>'; return; }
+    $('gifGrid').innerHTML = r.items.map((g) => `<button type="button" data-u="${esc(g.url)}" aria-label="Envoyer ce GIF"><img src="${esc(g.url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('');
+  });
+}
+$('gifBtn').addEventListener('click', () => {
+  const open = $('gifPop').classList.contains('hide');
+  $('emojiPop').classList.add('hide');
+  if (!open) return closeGifs();
+  $('gifPop').classList.remove('hide'); $('gifBtn').classList.add('on');
+  loadGifs($('gifQ').value.trim());
+  if (matchMedia('(hover: hover)').matches) $('gifQ').focus();
+});
+$('gifQ').addEventListener('input', () => { clearTimeout(gifTimer); gifTimer = setTimeout(() => loadGifs($('gifQ').value.trim()), 450); });
+$('gifQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(gifTimer); loadGifs($('gifQ').value.trim()); } if (e.key === 'Escape') closeGifs(); });
+$('gifGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-u]'); if (!b || state !== 'matched') return;
+  socket.emit('gif', b.dataset.u); closeGifs();
+});
 $('emojiPop').addEventListener('click', (e) => { const b = e.target.closest('[data-e]'); if (b) { $('msg').value += b.dataset.e; $('msg').focus(); } });
 
 // ---------- Réactions ----------

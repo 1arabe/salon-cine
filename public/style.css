@@ -108,6 +108,21 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;paddin
 .emojiPop{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:0 14px 8px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
 .emojiPop button{background:none;font-size:22px;padding:4px;min-height:40px;border-radius:10px}
 .emojiPop button:hover{background:var(--panel2);transform:scale(1.15)}
+.gifBtn{flex:none;background:var(--panel2);border:1px solid var(--line);color:var(--ink);font-weight:800;font-size:11px;letter-spacing:.04em;padding:0 7px;min-height:28px;border-radius:8px}
+.gifBtn:hover,.gifBtn.on{background:var(--accSoft);border-color:var(--acc);color:var(--acc2)}
+.gifPop{margin:0 14px 8px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;gap:8px}
+.gifHead{display:flex;align-items:center;gap:8px}
+.gifHead input{flex:1;min-width:0;padding:8px 12px;font-size:15px}
+.gifBy{font-size:11px;color:var(--dim);white-space:nowrap}
+.gifGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-height:240px;overflow-y:auto;overscroll-behavior:contain}
+.gifGrid button{padding:0;background:var(--panel2);border-radius:10px;overflow:hidden;height:84px;min-height:0;border:0}
+.gifGrid button:hover{outline:2px solid var(--acc)}
+.gifGrid img{width:100%;height:100%;object-fit:cover;display:block}
+.gifInfo{grid-column:1/-1;text-align:center;color:var(--dim);font-size:14px;margin:18px 0}
+.bubble.gifMsg{padding:4px;background:none!important;border:0!important;box-shadow:none!important}
+.bubble.gifMsg img{display:block;max-width:220px;width:100%;height:auto;max-height:260px;object-fit:contain;border-radius:14px}
+.bubble.gifMsg time{padding:0 6px 2px}
+.fsLine .fsGif{display:block;max-height:90px;max-width:160px;border-radius:10px;margin-top:4px}
 #chatForm{display:flex;gap:8px;align-items:center;margin:0 14px;padding:6px 6px 6px 8px;background:var(--panel);border:1px solid var(--line);border-radius:18px}
 #chatForm input{border:0;background:none;padding:8px 4px}
 #chatForm input:focus-visible{outline:none}
@@ -332,7 +347,7 @@ html[data-theme=light] .friend .dot{background:#c4bfd0}
 #chat .sys{animation:fadeIn .4s}
 .stage{animation:fadeIn .4s}
 .reactBar button.pop{animation:bump .3s}
-.emojiPop:not(.hide),.banner:not(.hide){animation:slideDown .22s ease}
+.emojiPop:not(.hide),.gifPop:not(.hide),.banner:not(.hide){animation:slideDown .22s ease}
 dialog[open]{animation:popIn .25s}dialog[open]::backdrop{animation:fadeIn .25s}
 .tag{animation:popIn .25s}
 
