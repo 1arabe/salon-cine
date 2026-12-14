@@ -268,14 +268,11 @@ dialog h2{margin:0;font-size:22px}
 /* Animations des icônes au survol (ou au toucher sur mobile) */
 .rIco svg.anim{overflow:visible}
 .icoHouse .smoke circle{fill:#e4ddf7;opacity:0;transform-box:fill-box;transform-origin:center}
-.icoHouse .doorLight{fill:#ffcf5c;opacity:0;transition:opacity .35s}
+.icoHouse .doorLight{display:none}
 .roleBtn.host:is(:hover,:focus-visible,:active) .smoke circle{animation:smokeUp 1.6s ease-out infinite}
 .roleBtn.host:is(:hover,:focus-visible,:active) .smoke circle:nth-child(2){animation-delay:.53s}
 .roleBtn.host:is(:hover,:focus-visible,:active) .smoke circle:nth-child(3){animation-delay:1.06s}
-.roleBtn.host:is(:hover,:focus-visible,:active) .doorLight{opacity:1;animation:doorGlow 1.4s ease-in-out infinite}
-.roleBtn.host:is(:hover,:focus-visible,:active) .rIco{box-shadow:inset 0 0 0 1px rgba(255,207,92,.25),0 0 18px rgba(255,207,92,.18)}
 @keyframes smokeUp{0%{opacity:0;transform:translate(0,2px) scale(.5)}25%{opacity:.9}100%{opacity:0;transform:translate(3px,-9px) scale(1.7)}}
-@keyframes doorGlow{0%,100%{fill:#ffcf5c}50%{fill:#ffe39a}}
 .roleBtn:not(.host):is(:hover,:focus-visible,:active) .icoDice{animation:diceRoll .8s cubic-bezier(.3,1.35,.5,1)}
 @keyframes diceRoll{0%{transform:rotate(0) scale(1)}45%{transform:rotate(230deg) scale(1.18) translateY(-3px)}100%{transform:rotate(360deg) scale(1)}}
 .rTxt{display:flex;flex-direction:column;gap:3px}
