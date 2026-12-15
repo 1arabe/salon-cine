@@ -70,9 +70,19 @@ $('rulesBtn').addEventListener('click', () => $('rulesDlg').showModal());
 // ---------- Réglages : thème et statut ----------
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f5f4f9' : '#0b0a10';
   $('themeSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.theme === t));
+  syncThemeColor();
 }
+function syncThemeColor() { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0b0a10'; }
+const ACCENTS = ['violet', 'ocean', 'rose', 'menthe', 'soleil', 'rubis'];
+function applyAccent(a) {
+  if (!ACCENTS.includes(a)) a = 'violet';
+  if (a === 'violet') delete document.documentElement.dataset.accent; else document.documentElement.dataset.accent = a;
+  $('accentPick').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.accent === a));
+  syncThemeColor();
+}
+applyAccent(store.get('vybe-accent', 'violet'));
+$('accentPick').addEventListener('click', (e) => { const b = e.target.closest('[data-accent]'); if (b) { store.set('vybe-accent', b.dataset.accent); applyAccent(b.dataset.accent); } });
 applyTheme(store.get('vybe-theme', 'dark'));
 $('themeSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-theme]'); if (b) { store.set('vybe-theme', b.dataset.theme); applyTheme(b.dataset.theme); } });
 function renderStatus() {
