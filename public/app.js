@@ -207,7 +207,18 @@ function startSearch() {
 }
 // Visiteur : combien de salons sont ouverts en ce moment
 let openRooms = null;
-socket.on('rooms', (n) => { openRooms = n; renderRoomsInfo(); });
+socket.on('rooms', (n) => { openRooms = n; renderRoomsInfo(); renderGoVisit(); });
+// Hôte qui attend : combien d'AUTRES salons sont ouverts (le sien compte dans le total)
+function renderGoVisit() {
+  const el = $('goVisitN'); if (!el || openRooms === null) return;
+  const others = Math.max(0, openRooms - 1);
+  el.textContent = others ? `${others} salon${others > 1 ? 's' : ''} ouvert${others > 1 ? 's' : ''}` : 'aucun autre salon pour l’instant';
+}
+// Hôte qui attend : ferme son salon et part en visiteur chez quelqu'un d'autre
+$('partner').addEventListener('click', (e) => {
+  if (!e.target.closest('#goVisit') || state !== 'hosting' || partner) return;
+  socket.emit('stop'); startSearch();
+});
 function renderRoomsInfo() {
   $('searchInfo').textContent = openRooms === 0 ? 'Aucun salon libre pour l’instant… dès qu’un hôte en ouvre un, tu y entres.' : 'Tu vas entrer au hasard chez quelqu’un';
 }
@@ -226,7 +237,9 @@ socket.on('hosting', ({ room, now: srv }) => { offset = srv - Date.now(); if (ro
 function renderWaiting() {
   partner = null;
   $('partner').innerHTML = `<span class="av big waitAv"><span class="spinRing"></span></span>
-    <div class="pinfo"><b>En attente d’un visiteur…</b><span class="dim">Ton salon est ouvert · les visiteurs arrivent au hasard</span></div>`;
+    <div class="pinfo"><b>En attente d’un visiteur…</b><span class="dim">Ton salon est ouvert · les visiteurs arrivent au hasard</span></div>
+    <button type="button" class="ghost goVisit" id="goVisit" title="Fermer ton salon et entrer au hasard chez un autre hôte"><span class="miniIco"><svg class="icoDice" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 20.8 7 12 11.8 3.2 7z"/><path d="M3.2 7 12 11.8v10L3.2 17z"/><path d="M20.8 7 12 11.8v10l8.8-4.8z"/><path d="M12 2.2 20.8 7v10L12 21.8 3.2 17V7zM3.2 7 12 11.8 20.8 7M12 11.8v10" fill="none" stroke-width="1.1"/><circle cx="12" cy="7" r=".9"/><circle cx="6" cy="11.4" r=".95"/><circle cx="9.2" cy="16.6" r=".95"/><circle cx="15.2" cy="13" r=".95"/><circle cx="18" cy="16.2" r=".95"/></svg></span><span>Aller chez quelqu’un</span><small id="goVisitN"></small></button>`;
+  renderGoVisit();
   clearInterval(coolTimer); disarmNext();
   $('nextBtn').classList.add('cool'); $('nextTxt').textContent = 'En attente…';
 }
