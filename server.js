@@ -20,7 +20,7 @@ const INVITE_MS = 60000;          // délai avant de pouvoir passer à quelqu'un
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 1e5 });
+const io = new Server(server, { maxHttpBufferSize: 7e5 });
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json({ limit: '10kb' }));
 
@@ -253,8 +253,8 @@ const byPid = new Map();    // identifiant public -> socket.id (pour joindre ses
 const invites = new Map();  // socket.id invité -> { from: socket.id, at }
 const publicUser = (u) => ({ pid: u.pid, name: u.name, color: u.color, tags: u.tags, photo: u.photo });
 // Photo de profil : petite image JPEG/WebP en base64 (redimensionnée par le navigateur), rien d'autre
-const PHOTO = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
-const cleanPhoto = (p) => (typeof p === 'string' && p.length < 60000 && PHOTO.test(p) ? p : null);
+const PHOTO = /^data:image\/(jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+const cleanPhoto = (p) => (typeof p === 'string' && p.length < (p.startsWith('data:image/gif') ? 560000 : 60000) && PHOTO.test(p) ? p : null); // GIF animé : ~400 Ko max
 const partnerOf = (u) => (u && u.partner ? users.get(u.partner) : null);
 const isBanned = (cid) => { const t = bans.get(cid); if (!t) return false; if (Date.now() > t) { bans.delete(cid); return false; } return true; };
 
