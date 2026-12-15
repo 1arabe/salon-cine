@@ -46,10 +46,53 @@ const pickPhoto = () => $('photoFile').click();
 $('photoPick').addEventListener('click', pickPhoto);
 $('photoChange').addEventListener('click', pickPhoto);
 $('photoRemove').addEventListener('click', () => { profile.photo = null; save(); renderPhoto(); ready = false; });
+// GIF animé en photo de profil : gardé tel quel s'il est léger, sinon recadré et réduit (128 px) image par image
+const GIF_MAX = 400 * 1024;
+const readData = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+async function gifAvatar(f) {
+  const tooBig = { msg: 'Ce GIF est trop lourd. Essaie un GIF plus court ou plus petit.' };
+  if (f.size <= GIF_MAX * 0.9) {
+    const head = new Uint8Array(await f.slice(0, 10).arrayBuffer());
+    const w = head[6] | (head[7] << 8), h = head[8] | (head[9] << 8);
+    if (w <= 320 && h <= 320 && Math.abs(w - h) <= Math.max(w, h) * 0.15) return readData(f); // déjà petit et presque carré
+  }
+  if (typeof ImageDecoder === 'undefined') { if (f.size <= GIF_MAX * 0.9) return readData(f); throw tooBig; }
+  const { GIFEncoder, quantize, applyPalette } = await import('/gifenc.js');
+  const dec = new ImageDecoder({ data: await f.arrayBuffer(), type: 'image/gif' });
+  await dec.tracks.ready;
+  const total = dec.tracks.selectedTrack.frameCount || 1;
+  for (const [S, maxFrames] of [[128, 60], [112, 40], [96, 30]]) {
+    const step = Math.max(1, Math.ceil(total / maxFrames));
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const enc = GIFEncoder();
+    for (let i = 0; i < total; i += step) {
+      const { image } = await dec.decode({ frameIndex: i });
+      const iw = image.displayWidth, ih = image.displayHeight, side = Math.min(iw, ih);
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S);
+      ctx.drawImage(image, (iw - side) / 2, (ih - side) / 2, side, side, 0, 0, S, S);
+      const delay = Math.max(20, Math.round(((image.duration || 100000) / 1000) * step));
+      image.close();
+      const px = ctx.getImageData(0, 0, S, S).data;
+      const palette = quantize(px, 128);
+      enc.writeFrame(applyPalette(px, palette), S, S, { palette, delay });
+    }
+    enc.finish();
+    const out = new Blob([enc.bytes()], { type: 'image/gif' });
+    if (out.size <= GIF_MAX) { dec.close(); return readData(out); }
+  }
+  dec.close(); throw tooBig;
+}
 $('photoFile').addEventListener('change', async () => {
   const f = $('photoFile').files[0]; $('photoFile').value = '';
   if (!f) return;
   if (!f.type.startsWith('image/')) { $('homeErr').textContent = 'Choisis une image.'; return; }
+  if (f.type === 'image/gif') {
+    $('homeErr').textContent = 'Préparation du GIF…';
+    try { profile.photo = await gifAvatar(f); save(); renderPhoto(); ready = false; $('homeErr').textContent = ''; }
+    catch (e) { $('homeErr').textContent = e && e.msg ? e.msg : 'Impossible de lire ce GIF. Essaie un autre.'; }
+    return;
+  }
   try {
     const url = URL.createObjectURL(f);
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
