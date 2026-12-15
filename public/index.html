@@ -22,6 +22,7 @@
 
 <!-- ================= ACCUEIL ================= -->
 <main id="home" class="home">
+  <div class="snow" id="snow" aria-hidden="true"></div>
   <header class="top">
     <div class="logo">vybe<span>✦</span></div>
     <div class="topRight">
@@ -29,7 +30,7 @@
       <button type="button" class="settingsBtn" id="settingsBtn" aria-label="Réglages" aria-expanded="false" title="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <div class="settings hide" id="settings" role="dialog" aria-label="Réglages">
         <div class="setRow"><b>Thème</b><div class="seg" id="themeSeg"><button type="button" data-theme="dark">🌙 Sombre</button><button type="button" data-theme="light">☀️ Clair</button></div></div>
-        <div class="setRow"><b>Couleur</b><div class="swatches" id="accentPick"><button type="button" data-accent="violet" style="--sw:#8b7cf6" aria-label="Violet" title="Violet"></button><button type="button" data-accent="ocean" style="--sw:#369af2" aria-label="Océan" title="Océan"></button><button type="button" data-accent="rose" style="--sw:#f05ba6" aria-label="Rose" title="Rose"></button><button type="button" data-accent="menthe" style="--sw:#2cbf84" aria-label="Menthe" title="Menthe"></button><button type="button" data-accent="soleil" style="--sw:#fb7d2a" aria-label="Soleil" title="Soleil"></button><button type="button" data-accent="rubis" style="--sw:#ea4d5f" aria-label="Rubis" title="Rubis"></button></div></div>
+        <div class="setRow"><b>Couleur</b><div class="swatches" id="accentPick"><button type="button" data-accent="violet" style="--sw:#8b7cf6" aria-label="Violet" title="Violet"></button><button type="button" data-accent="ocean" style="--sw:#369af2" aria-label="Océan" title="Océan"></button><button type="button" data-accent="rose" style="--sw:#f05ba6" aria-label="Rose" title="Rose"></button><button type="button" data-accent="menthe" style="--sw:#2cbf84" aria-label="Menthe" title="Menthe"></button><button type="button" data-accent="soleil" style="--sw:#fb7d2a" aria-label="Soleil" title="Soleil"></button><button type="button" data-accent="rubis" style="--sw:#ea4d5f" aria-label="Rubis" title="Rubis"></button><button type="button" data-accent="noel" class="swNoel" aria-label="Noël" title="Noël">🎄</button></div></div>
         <div class="setRow"><b>Statut pour tes amis</b><div class="seg" id="statusSeg"><button type="button" data-st="on">🟢 En ligne</button><button type="button" data-st="off">⚫ Hors ligne</button></div>
           <span class="setHint" id="statusHint"></span></div>
       </div>

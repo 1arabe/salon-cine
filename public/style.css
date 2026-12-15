@@ -394,3 +394,17 @@ html[data-accent=soleil]{--bg:#100c0a;--bg2:#17120e;--panel:#1e1814;--panel2:#26
 html[data-theme=light][data-accent=soleil]{--bg:#faf7f5;--bg2:#ffffff;--panel:#ffffff;--panel2:#f7f3f0;--line:#eae3de;--line2:#d8cfc7;--acc:#f27618;--acc2:#c65f10;--accRgb:242,118,24;--accSoft:rgba(242,118,24,.12);--accDeep:#c65f10;--overlay:rgba(250,247,245,.95);--bannerBg:#fff3eb;--bannerLine:#f9ddc8;--glow1:#ffe8d6;--glow2:#fff3eb;--sheen:#ffc599;--accPale:#ffe2cc}
 html[data-accent=rubis]{--bg:#100a0b;--bg2:#170e0f;--panel:#1e1415;--panel2:#261a1b;--line:#322325;--line2:#483538;--acc:#eb475d;--acc2:#f66f81;--accRgb:235,71,93;--accSoft:rgba(235,71,93,.14);--accDeep:#dc2840;--overlay:rgba(16,10,11,.94);--bannerBg:#2b191c;--bannerLine:#513438;--glow1:#472126;--glow2:#2b1417;--sheen:#ffe0e4;--accPale:#ffccd3;--house:#e9354d;--icoBg:#190d0f;--d1:#fcbac3;--d2:#f49faa;--d3:#ec8391;--dInk:#502127}
 html[data-theme=light][data-accent=rubis]{--bg:#faf5f6;--bg2:#ffffff;--panel:#ffffff;--panel2:#f7f0f1;--line:#eadee0;--line2:#d8c7ca;--acc:#e1334a;--acc2:#bf2237;--accRgb:225,51,74;--accSoft:rgba(225,51,74,.12);--accDeep:#bf2237;--overlay:rgba(250,245,246,.95);--bannerBg:#ffebed;--bannerLine:#f9c8ce;--glow1:#ffd6dc;--glow2:#ffebed;--sheen:#ff99a7;--accPale:#ffccd3}
+/* ============ THÈME NOËL ============ */
+html[data-accent=noel]{--bg:#07100b;--bg2:#0a1610;--panel:#0f1d16;--panel2:#14261d;--line:#1f3429;--line2:#2f4a3b;--acc:#e0323f;--acc2:#ff6b70;--accRgb:224,50,63;--accSoft:rgba(224,50,63,.15);--accDeep:#a8121f;--overlay:rgba(7,16,11,.94);--bannerBg:#2a1416;--bannerLine:#5a2a2e;--glow1:#163d26;--glow2:#0d2416;--sheen:#ffe9a8;--accPale:#ffd2d4;--house:#2fae5c;--icoBg:#0a1a11;--d1:#ffb3b7;--d2:#f0646c;--d3:#c92a35;--dInk:#3a0a0f;--gold:#f5c542}
+html[data-theme=light][data-accent=noel]{--bg:#f7faf7;--bg2:#ffffff;--panel:#ffffff;--panel2:#eef5ef;--line:#dbe8dd;--line2:#c3d6c6;--acc:#d42a37;--acc2:#a8121f;--accRgb:212,42,55;--accSoft:rgba(212,42,55,.1);--accDeep:#a8121f;--overlay:rgba(247,250,247,.95);--bannerBg:#fff0f0;--bannerLine:#f5c9cc;--glow1:#d8f0de;--glow2:#fdeaea;--sheen:#e0a800;--accPale:#ffd2d4;--gold:#c9970a}
+html[data-accent=noel] .logo span{color:var(--gold)}
+html[data-accent=noel] .pitch h1 em{background:linear-gradient(90deg,var(--acc2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-accent=noel] .home::before{background:radial-gradient(circle at 35% 35%,var(--glow1) 0%,var(--glow2) 45%,transparent 70%)}
+html[data-accent=noel] .home::after{content:"";position:fixed;left:-140px;bottom:-160px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(224,50,63,.16),transparent 65%);pointer-events:none;z-index:-1}
+.swatches button.swNoel{background:conic-gradient(#e0323f 0 50%,#2fae5c 0 100%);display:grid;place-items:center;font-size:15px}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+html:not([data-accent=noel]) .snow{display:none}
+.snow i{position:absolute;top:-12px;width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:var(--o);filter:blur(.4px);animation:snowFall var(--d) linear var(--dl) infinite}
+html[data-theme=light] .snow i{background:#b9cfe0}
+@keyframes snowFall{0%{transform:translate(0,-10px)}50%{transform:translate(var(--x),50vh)}100%{transform:translate(0,105vh)}}
+@media (prefers-reduced-motion:reduce){.snow i{animation:snowFall var(--d) linear var(--dl) infinite!important}}

@@ -74,12 +74,22 @@ function applyTheme(t) {
   syncThemeColor();
 }
 function syncThemeColor() { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#0b0a10'; }
-const ACCENTS = ['violet', 'ocean', 'rose', 'menthe', 'soleil', 'rubis'];
+const ACCENTS = ['violet', 'ocean', 'rose', 'menthe', 'soleil', 'rubis', 'noel'];
 function applyAccent(a) {
   if (!ACCENTS.includes(a)) a = 'violet';
   if (a === 'violet') delete document.documentElement.dataset.accent; else document.documentElement.dataset.accent = a;
   $('accentPick').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.accent === a));
+  if (a === 'noel') letItSnow();
   syncThemeColor();
+}
+function letItSnow() {
+  const box = $('snow'); if (box.childElementCount) return;
+  const n = innerWidth < 600 ? 28 : 50; let h = '';
+  for (let i = 0; i < n; i++) {
+    const s = (2 + Math.random() * 4).toFixed(1), d = (9 + Math.random() * 12).toFixed(1);
+    h += `<i style="left:${(Math.random() * 100).toFixed(1)}%;--s:${s}px;--o:${(0.35 + Math.random() * 0.55).toFixed(2)};--d:${d}s;--dl:-${(Math.random() * d).toFixed(1)}s;--x:${(Math.random() * 60 - 30).toFixed(0)}px"></i>`;
+  }
+  box.innerHTML = h;
 }
 applyAccent(store.get('vybe-accent', 'violet'));
 $('accentPick').addEventListener('click', (e) => { const b = e.target.closest('[data-accent]'); if (b) { store.set('vybe-accent', b.dataset.accent); applyAccent(b.dataset.accent); } });
