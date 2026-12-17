@@ -11,6 +11,11 @@ function replay(el, cls) { if (!el) return; el.classList.remove(cls); void el.of
 const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59', '#f4f4f4'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
 const REACTIONS_PREMIUM = ['👑', '💎', '✨', '🤯'];
+// Contours de photo de profil (Premium), façon Discord
+const FRAMES = [
+  { id: 'neon', name: 'Néon' }, { id: 'feu', name: 'Flammes' }, { id: 'coeurs', name: 'Cœurs' }, { id: 'etoiles', name: 'Étoiles' }, { id: 'couronne', name: 'Couronne' },
+  { id: 'sakura', name: 'Sakura' }, { id: 'glace', name: 'Glace' }, { id: 'arcenciel', name: 'Arc-en-ciel' }, { id: 'chat', name: 'Oreilles de chat' }, { id: 'galaxie', name: 'Galaxie' },
+];
 const EMOJIS = ['😂', '🤣', '😍', '🥰', '😭', '😮', '😱', '🤔', '😎', '🙄', '😴', '🤡', '🔥', '💀', '👀', '👏', '🙏', '💜', '❤️', '💯', '🍿', '🎬', '✨', '👍'];
 const REASONS = ['Photo inappropriée', 'Contenu sexuel', 'Harcèlement / insultes', 'Racisme / haine', 'Arnaque / pub', 'A l’air mineur', 'Autre'];
 
@@ -32,7 +37,7 @@ $('name').addEventListener('input', () => { profile.name = $('name').value.trim(
 // ---------- Avatar par défaut : l'initiale du pseudo ----------
 // Photo si la personne en a mis une, sinon l'initiale de son pseudo
 function avatar(p, size = 'big') {
-  if (p.premium) return `<span class="premRing ${size}">${avatar({ ...p, premium: false }, size)}</span>`; // cadre doré animé
+  if (p.frame && FRAMES.some((f) => f.id === p.frame)) return `<span class="pf pf-${p.frame} ${size}">${avatar({ ...p, frame: null }, size)}<i class="pfA"></i><i class="pfB"></i></span>`; // contour Premium
   if (p.photo) return `<img class="av ${size} photo" alt="" src="${esc(p.photo)}" style="border-color:${esc(p.color)}">`;
   return `<span class="av ${size}" style="background:${esc(p.color)}">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span>`;
 }
@@ -45,6 +50,10 @@ function renderPhoto() {
   if (has) $('photoImg').src = profile.photo;
   $('photoRemove').classList.toggle('hide', !has);
   $('photoChange').textContent = has ? 'Changer' : 'Choisir une photo';
+  // contour Premium sur ma photo (accueil)
+  const pp = $('photoPick'), fr = typeof isPremium !== 'undefined' && isPremium && profile.frame;
+  pp.className = 'photoPick' + (fr ? ` pf pf-${profile.frame}` : '');
+  if (!pp.querySelector('.pfA')) pp.insertAdjacentHTML('beforeend', '<i class="pfA"></i><i class="pfB"></i>');
 }
 renderPhoto();
 const pickPhoto = () => $('photoFile').click();
@@ -174,7 +183,7 @@ setInterval(syncClock, 30000);
 socket.on('online', (n) => { $('onlineCount').textContent = n.toLocaleString('fr-FR'); });
 
 function hello(cb) {
-  socket.emit('hello', { cid: profile.cid, premium: premiumCode, name: profile.name, color: profile.color, tags: [], blocked: profile.blocked, photo: profile.photo || null, invisible: !!profile.invisible, adult: true }, (res) => {
+  socket.emit('hello', { cid: profile.cid, premium: premiumCode, frame: profile.frame || null, name: profile.name, color: profile.color, tags: [], blocked: profile.blocked, photo: profile.photo || null, invisible: !!profile.invisible, adult: true }, (res) => {
     if (!res || res.error) { toHome(res ? res.error : 'Connexion impossible.'); return; }
     ready = true; myPid = res.pid; gifsOn(res.gifs); setPremium(!!res.premium); syncClock(); refreshFriends(); cb && cb();
   });
@@ -841,7 +850,7 @@ function setPremium(on, st) {
   if (!isPremium && profile.color === GOLD) { profile.color = COLORS[0]; save(); renderPhoto(); }
   document.body.classList.toggle('isPremium', isPremium);
   $('premiumBtn').innerHTML = isPremium ? '✦ Premium' : '✦ Passer Premium';
-  renderColors(); renderPremium(); renderReactBar();
+  renderColors(); renderPremium(); renderReactBar(); renderPhoto();
   if (!isPremium) hideRematch();
 }
 // Premium : bouton « Revoir » après avoir quitté quelqu'un
@@ -885,12 +894,26 @@ function renderPremium() {
     : premiumCancelling ? `${plan} · ton Premium s’arrête le ${d(premiumUntil)}.`
     : premiumTrial ? `${plan} · gratuit jusqu’au ${d(premiumUntil)}, ensuite ${premiumInterval === 'year' ? premiumInfo.yearPrice : premiumInfo.price}.`
     : `${plan} · prochain renouvellement le ${d(premiumUntil)}.`;
+  renderFramePick();
   $('refTxt').textContent = `Envoie ce lien : quand un ami s’abonne et paie, tu gagnes ${premiumInfo.refDays || 7} jours de Premium offerts.`;
   $('refLink').value = refLink || 'Chargement…';
   if (isPremium && !refLink) loadRefLink();
   $('premCode').value = premiumCode || '';
   $('premRestore').classList.toggle('hide', isPremium);
 }
+function renderFramePick() {
+  const me = { name: profile.name || '?', color: profile.color, photo: profile.photo };
+  const cur = isPremium ? profile.frame || null : null;
+  $('pfPick').innerHTML = [{ id: null, name: 'Aucun' }, ...FRAMES].map((f) =>
+    `<button type="button" class="pfOpt${cur === f.id ? ' on' : ''}${!isPremium && f.id ? ' locked' : ''}" data-f="${f.id || ''}" title="${f.name}">${avatar({ ...me, frame: f.id }, 'big')}<small>${f.name}</small></button>`).join('');
+}
+$('pfPick').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  if (!isPremium) { premiumMsg(b.dataset.f ? 'Les contours sont réservés aux Premium ✦' : ''); return; }
+  profile.frame = b.dataset.f || null; save(); renderFramePick(); renderPhoto();
+  premiumMsg(profile.frame ? 'Contour choisi ✦ Il s’affichera à ta prochaine rencontre.' : 'Contour retiré.', true);
+  if (ready && state === 'home') hello();
+});
 let refLoading = false;
 async function loadRefLink() {
   if (refLoading || !premiumCode) return; refLoading = true;
