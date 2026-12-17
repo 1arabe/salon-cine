@@ -181,12 +181,22 @@
     <li><i>📺</i><span><b>File d’attente de 100 vidéos</b> au lieu de 25</span></li>
     <li><i>↩</i><span><b>Revoir la dernière personne</b> si tu l’as quittée par erreur</span></li>
     <li><i>💬</i><span><b>Pseudo brillant, bulles dorées</b> et réactions exclusives 👑 💎</span></li>
+    <li><i>🌟</i><span><b>Cadre doré animé</b> autour de ta photo de profil</span></li>
   </ul>
+  <div class="premPlans" id="premPlans">
+    <button type="button" class="premPlan on" data-plan="month"><b>Mensuel</b><span id="planMonth"></span><small>&nbsp;</small></button>
+    <button type="button" class="premPlan" data-plan="year"><i id="planSave"></i><b>Annuel</b><span id="planYear"></span><small id="planYearM"></small></button>
+  </div>
   <p class="dim premPrice" id="premPrice"></p>
   <button type="button" class="premBuy" id="premBuy">Passer Premium</button>
   <p class="dim hide" id="premOff">Le Premium arrive bientôt.</p>
   <div class="premMine hide" id="premMine">
     <p id="premState"></p>
+    <div class="premRef">
+      <b>🎁 Parraine tes amis</b>
+      <span class="dim" id="refTxt"></span>
+      <div class="row"><input id="refLink" readonly><button type="button" class="ghost" id="refCopy">Copier</button></div>
+    </div>
     <button type="button" class="ghost" id="premManage">Gérer ou résilier mon abonnement</button>
     <label for="premCode">Ton code Premium (pour l’activer sur un autre appareil)</label>
     <div class="row"><input id="premCode" readonly><button type="button" class="ghost" id="premCopy">Copier</button></div>

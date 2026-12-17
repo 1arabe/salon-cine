@@ -449,3 +449,21 @@ body.isPremium .premiumBtn{background:var(--panel);color:#e8b84a;border:1px soli
 .rematch:disabled{opacity:.6}
 .rematch.hide{display:none}
 @media (prefers-reduced-motion:reduce){.premName{animation:none}}
+/* Premium : cadre animé, formules, parrainage */
+.premRing{position:relative;display:inline-grid;place-items:center;flex:none;padding:3px;border-radius:50%;isolation:isolate}
+.premRing::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#f3cf6b,#d99a2b,#fff1c1,#e8b84a,#b8781a,#f3cf6b);animation:premSpin 2.4s linear infinite;z-index:-1}
+.premRing::after{content:'';position:absolute;inset:-3px;border-radius:50%;box-shadow:0 0 14px rgba(232,184,74,.55);z-index:-2;pointer-events:none}
+.premRing .av.photo{border-color:var(--bg)}
+.premRing.small{padding:2px}
+@keyframes premSpin{to{transform:rotate(360deg)}}
+body.isPremium .photoPick{box-shadow:0 0 0 3px #e8b84a,0 0 18px rgba(232,184,74,.55);animation:premPulse 2.4s ease-in-out infinite}
+@keyframes premPulse{50%{box-shadow:0 0 0 3px #fff1c1,0 0 26px rgba(232,184,74,.8)}}
+.premPlans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.premPlan{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:14px;background:var(--panel2);border:2px solid var(--line);color:var(--ink);cursor:pointer}
+.premPlan b{font-size:15px}.premPlan span{font-size:17px;font-weight:800}.premPlan small{font-size:12px;color:var(--dim)}
+.premPlan.on{border-color:#e8b84a;background:rgba(232,184,74,.1)}
+.premPlan i{position:absolute;top:-10px;right:8px;font-style:normal;font-size:11px;font-weight:800;padding:2px 7px;border-radius:99px;color:#2a1d05;background:linear-gradient(135deg,#f3cf6b,#d99a2b)}
+.premPlan i:empty{display:none}
+.premRef{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;background:rgba(232,184,74,.08);border:1px solid rgba(232,184,74,.3)}
+.premRef .dim{font-size:13px}
+@media (prefers-reduced-motion:reduce){.premRing::before,body.isPremium .photoPick{animation:none}}

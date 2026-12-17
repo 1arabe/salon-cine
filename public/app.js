@@ -32,6 +32,7 @@ $('name').addEventListener('input', () => { profile.name = $('name').value.trim(
 // ---------- Avatar par défaut : l'initiale du pseudo ----------
 // Photo si la personne en a mis une, sinon l'initiale de son pseudo
 function avatar(p, size = 'big') {
+  if (p.premium) return `<span class="premRing ${size}">${avatar({ ...p, premium: false }, size)}</span>`; // cadre doré animé
   if (p.photo) return `<img class="av ${size} photo" alt="" src="${esc(p.photo)}" style="border-color:${esc(p.color)}">`;
   return `<span class="av ${size}" style="background:${esc(p.color)}">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span>`;
 }
@@ -828,13 +829,15 @@ function showBanner(t, ms) { $('banner').textContent = t; $('banner').classList.
 function hideBanner() { $('banner').classList.add('hide'); }
 
 // ---------- vybe Premium : abonnement Stripe ----------
-let premiumInfo = { enabled: false, price: '' }, premiumUntil = 0, premiumCancelling = false;
+let premiumInfo = { enabled: false, price: '' }, premiumUntil = 0, premiumCancelling = false, premiumTrial = false, premiumInterval = 'month', premPlan = 'month', refLink = '';
+// Arrivé par un lien de parrainage : on le garde pour le paiement
+{ const r = new URLSearchParams(location.search).get('ref'); if (r && /^[\w-]{20,200}$/.test(r)) { store.set('vybe-ref', r); if (!new URLSearchParams(location.search).get('premium')) history.replaceState(null, '', location.pathname); } }
 const api = (url, body) => fetch(url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
   .then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(new Error(j.error || 'Erreur')))));
 function setPremium(on, st) {
   isPremium = !!on && !!premiumCode;
   store.set('vybe-premium-on', isPremium);
-  if (st) { premiumUntil = st.until || 0; premiumCancelling = !!st.cancelling; }
+  if (st) { premiumUntil = st.until || 0; premiumCancelling = !!st.cancelling; premiumTrial = !!st.trialing; premiumInterval = st.interval || 'month'; }
   if (!isPremium && profile.color === GOLD) { profile.color = COLORS[0]; save(); renderPhoto(); }
   document.body.classList.toggle('isPremium', isPremium);
   $('premiumBtn').innerHTML = isPremium ? '✦ Premium' : '✦ Passer Premium';
@@ -863,15 +866,43 @@ $('rematchBtn').addEventListener('click', () => {
 });
 function renderPremium() {
   const d = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-  $('premPrice').textContent = premiumInfo.price ? premiumInfo.price + ', sans engagement' : '';
+  const price = premPlan === 'year' ? premiumInfo.yearPrice : premiumInfo.price;
+  const trial = premiumInfo.trialDays;
+  $('planMonth').textContent = premiumInfo.price || '';
+  $('planYear').textContent = premiumInfo.yearPrice || '';
+  $('planYearM').textContent = premiumInfo.yearMonthly ? `soit ${premiumInfo.yearMonthly}` : '';
+  $('planSave').textContent = premiumInfo.yearSave ? `−${premiumInfo.yearSave} %` : '';
+  document.querySelectorAll('.premPlan').forEach((b) => b.classList.toggle('on', b.dataset.plan === premPlan));
+  $('premPlans').classList.toggle('hide', isPremium || !premiumInfo.enabled);
+  $('premPrice').textContent = isPremium || !price ? '' : (trial ? `${trial} jours gratuits, puis ${price}. ` : '') + 'Sans engagement, résiliable à tout moment.' + (store.get('vybe-ref', null) ? ' Invité par un ami ✦' : '');
+  $('premPrice').classList.toggle('hide', !$('premPrice').textContent);
   $('premBuy').classList.toggle('hide', isPremium || !premiumInfo.enabled);
-  $('premBuy').textContent = `Passer Premium · ${premiumInfo.price}`;
+  $('premBuy').textContent = trial ? `Essayer ${trial} jours gratuits` : `Passer Premium · ${price}`;
   $('premOff').classList.toggle('hide', premiumInfo.enabled);
   $('premMine').classList.toggle('hide', !isPremium);
-  $('premState').textContent = !isPremium ? '' : premiumUntil ? (premiumCancelling ? `Ton Premium s’arrête le ${d(premiumUntil)}.` : `Prochain renouvellement le ${d(premiumUntil)}.`) : 'Ton Premium est actif.';
+  const plan = premiumInterval === 'year' ? 'Formule annuelle' : 'Formule mensuelle';
+  $('premState').textContent = !isPremium ? '' : !premiumUntil ? 'Ton Premium est actif.'
+    : premiumCancelling ? `${plan} · ton Premium s’arrête le ${d(premiumUntil)}.`
+    : premiumTrial ? `${plan} · gratuit jusqu’au ${d(premiumUntil)}, ensuite ${premiumInterval === 'year' ? premiumInfo.yearPrice : premiumInfo.price}.`
+    : `${plan} · prochain renouvellement le ${d(premiumUntil)}.`;
+  $('refTxt').textContent = `Envoie ce lien : quand un ami s’abonne et paie, tu gagnes ${premiumInfo.refDays || 7} jours de Premium offerts.`;
+  $('refLink').value = refLink || 'Chargement…';
+  if (isPremium && !refLink) loadRefLink();
   $('premCode').value = premiumCode || '';
   $('premRestore').classList.toggle('hide', isPremium);
 }
+let refLoading = false;
+async function loadRefLink() {
+  if (refLoading || !premiumCode) return; refLoading = true;
+  try { refLink = (await api('/api/premium/ref', { code: premiumCode })).link; $('refLink').value = refLink; } catch { $('refLink').value = 'Indisponible pour le moment'; }
+  refLoading = false;
+}
+$('refCopy').addEventListener('click', async () => {
+  if (!refLink) return;
+  try { await navigator.clipboard.writeText(refLink); premiumMsg('Lien de parrainage copié 🎁', true); } catch { $('refLink').select(); }
+  if (navigator.share) navigator.share({ title: 'vybe', text: 'Viens regarder YouTube avec moi sur vybe ✦', url: refLink }).catch(() => {});
+});
+document.querySelectorAll('.premPlan').forEach((b) => b.addEventListener('click', () => { premPlan = b.dataset.plan; renderPremium(); }));
 function premiumMsg(t, ok) { $('premMsg').textContent = t || ''; $('premMsg').classList.toggle('ok', !!ok); }
 async function refreshPremium() {
   if (!premiumCode) return setPremium(false);
@@ -881,7 +912,7 @@ $('premiumBtn').addEventListener('click', () => { premiumMsg(''); renderPremium(
 $('premClose').addEventListener('click', () => $('premiumDlg').close());
 $('premBuy').addEventListener('click', async () => {
   $('premBuy').disabled = true; premiumMsg('Ouverture du paiement sécurisé…', true);
-  try { const { url } = await api('/api/premium/checkout', { cid: profile.cid }); location.href = url; }
+  try { const { url } = await api('/api/premium/checkout', { cid: profile.cid, plan: premPlan, ref: store.get('vybe-ref', null) }); location.href = url; }
   catch (e) { premiumMsg(e.message); $('premBuy').disabled = false; }
 });
 $('premManage').addEventListener('click', async () => {
@@ -913,7 +944,7 @@ $('premRestore').addEventListener('submit', async (e) => {
     $('premiumDlg').showModal(); premiumMsg('Validation du paiement…', true);
     try {
       const st = await api('/api/premium/claim', { session: q });
-      premiumCode = st.code; store.set('vybe-premium-code', st.code); setPremium(st.premium, st);
+      premiumCode = st.code; store.set('vybe-premium-code', st.code); store.set('vybe-ref', null); setPremium(st.premium, st);
       premiumMsg(st.premium ? 'Merci ! Ton Premium est actif ✦' : 'Paiement reçu, activation en cours… recharge la page dans une minute.', st.premium);
       if (ready && state === 'home') hello();
     } catch (e) { premiumMsg(e.message); }
