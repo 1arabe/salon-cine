@@ -364,7 +364,7 @@ function renderPartner(voiceOn) {
   if (!partner) return;
   $('partner').innerHTML = `
     ${avatar(partner)}
-    <div class="pinfo"><b>${partner.premium ? `<span class="premName">${esc(partner.name)}</span>` : esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
+    <div class="pinfo"><b>${esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
     ${isFriend(partner.pid) ? '<span class="friendTag">Ami ✓</span>' : `<button type="button" class="addFriend" id="addFriend" ${friendReqSent ? 'disabled' : ''}>${friendReqSent ? 'Demande envoyée' : '+ Ajouter en ami'}</button>`}`;
 }
 
@@ -507,7 +507,6 @@ socket.on('chat', (m) => {
   if (state !== 'matched' && state !== 'leaving') return;
   const d = document.createElement('div'); d.className = 'bubble ' + (m.mine ? 'mine' : 'theirs');
   if (!m.mine && partner) d.style.setProperty('--c', partner.color);
-  if (m.mine ? isPremium : partner && partner.premium) d.classList.add('prem'); // bulle dorée Premium
   if (m.gif) {
     d.classList.add('gifMsg');
     const im = new Image(); im.alt = 'GIF'; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer';
@@ -571,7 +570,7 @@ $('emojiPop').addEventListener('click', (e) => { const b = e.target.closest('[da
 // ---------- Réactions ----------
 function renderReactBar() {
   $('reactBar').innerHTML = REACTIONS.map((r) => `<button type="button" data-r="${r}" aria-label="Réaction ${r}">${r}</button>`).join('')
-    + (isPremium ? REACTIONS_PREMIUM.map((r) => `<button type="button" class="premReact" data-r="${r}" aria-label="Réaction Premium ${r}" title="Réaction Premium">${r}</button>`).join('') : '');
+    ;
 }
 renderReactBar();
 $('reactBar').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b && state === 'matched') { replay(b, 'pop'); socket.emit('react', b.dataset.r); } });
