@@ -364,7 +364,7 @@ function renderPartner(voiceOn) {
   if (!partner) return;
   $('partner').innerHTML = `
     ${avatar(partner)}
-    <div class="pinfo"><b>${partner.premium ? `<span class="premName">${esc(partner.name)}</span>` : esc(partner.name)}${partnerIsHost ? `<span class="crownMini" title="Hôte du salon">${CROWN}</span>` : ''}${partner.premium ? '<span class="premTag" title="Membre vybe Premium">✦ Premium</span>' : ''}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
+    <div class="pinfo"><b>${partner.premium ? `<span class="premName">${esc(partner.name)}</span>` : esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
     ${isFriend(partner.pid) ? '<span class="friendTag">Ami ✓</span>' : `<button type="button" class="addFriend" id="addFriend" ${friendReqSent ? 'disabled' : ''}>${friendReqSent ? 'Demande envoyée' : '+ Ajouter en ami'}</button>`}`;
 }
 
@@ -442,7 +442,7 @@ let inviteFrom = null, inviteTimer = null;
 socket.on('invite', (f) => {
   inviteFrom = f.pid;
   $('inviteWho').innerHTML = `${avatar(f)}
-    <div><b>${esc(f.name)}</b> ${f.rematch ? '<span class="premTag">✦ Premium</span> voudrait te revoir pour regarder ensemble' : 't’invite à regarder YouTube ensemble'}${state === 'matched' || state === 'hosting' ? '<br><span class="dim">Si tu acceptes, tu quittes la personne avec qui tu es.</span>' : ''}</div>`;
+    <div><b>${esc(f.name)}</b> ${f.rematch ? 'voudrait te revoir pour regarder ensemble' : 't’invite à regarder YouTube ensemble'}${state === 'matched' || state === 'hosting' ? '<br><span class="dim">Si tu acceptes, tu quittes la personne avec qui tu es.</span>' : ''}</div>`;
   if (fsOn) exitFs();
   if (!$('inviteDlg').open) $('inviteDlg').showModal();
   clearTimeout(inviteTimer); inviteTimer = setTimeout(() => { if ($('inviteDlg').open) $('inviteDlg').close('no'); }, 60000);
@@ -485,7 +485,7 @@ $('fsBtn').addEventListener('click', () => (fsOn ? exitFs() : enterFs()));
 function fsShow(text, kind, color, name, gifUrl) {
   if (!fsOn) return;
   const d = document.createElement('div'); d.className = 'fsLine ' + kind;
-  if (name) { const b = document.createElement('b'); b.textContent = name + ' '; if (color) b.style.color = color; if (kind === 'theirs' && partnerIsHost) b.insertAdjacentHTML('afterbegin', `<span class="crownMini">${CROWN}</span>`); d.append(b); }
+  if (name) { const b = document.createElement('b'); b.textContent = name + ' '; if (color) b.style.color = color; d.append(b); }
   if (gifUrl) { const im = new Image(); im.className = 'fsGif'; im.alt = 'GIF'; im.referrerPolicy = 'no-referrer'; im.src = gifUrl; d.append(im); } else d.append(document.createTextNode(text));
   $('fsMsgs').append(d);
   while ($('fsMsgs').children.length > 4) $('fsMsgs').firstChild.remove();
