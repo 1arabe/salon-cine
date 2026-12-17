@@ -253,6 +253,7 @@ app.post('/api/premium/portal', premiumLimit, async (req, res) => {
 });
 
 const GOLD = '#e8b84a'; // couleur réservée aux Premium
+const FRAMES = ['neon', 'feu', 'coeurs', 'etoiles', 'couronne', 'sakura', 'glace', 'arcenciel', 'chat', 'galaxie']; // contours de photo (Premium)
 const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59', '#f4f4f4'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
 const REACTIONS_PREMIUM = ['👑', '💎', '✨', '🤯']; // réactions réservées aux Premium
@@ -401,7 +402,7 @@ async function gifSearch(q, uid) {
 const online = () => io.engine.clientsCount;
 const byPid = new Map();    // identifiant public -> socket.id (pour joindre ses amis)
 const invites = new Map();  // socket.id invité -> { from: socket.id, at }
-const publicUser = (u) => ({ pid: u.pid, name: u.name, color: u.color, tags: u.tags, photo: u.photo, premium: !!u.premium });
+const publicUser = (u) => ({ pid: u.pid, name: u.name, color: u.color, tags: u.tags, photo: u.photo, premium: !!u.premium, frame: u.frame });
 // Photo de profil : petite image JPEG/WebP en base64 (redimensionnée par le navigateur), rien d'autre
 const PHOTO = /^data:image\/(jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
 const cleanPhoto = (p) => (typeof p === 'string' && p.length < (p.startsWith('data:image/gif') ? 560000 : 60000) && PHOTO.test(p) ? p : null); // GIF animé : ~400 Ko max
@@ -535,7 +536,7 @@ io.on('connection', (s) => {
     const name = str(d.name, 20) || 'Inconnu';
     const tags = Array.isArray(d.tags) ? [...new Set(d.tags.map((t) => str(t, 20).toLowerCase()).filter(Boolean))].slice(0, 5) : [];
     const blocked = new Set(Array.isArray(d.blocked) ? d.blocked.slice(0, 200).map((x) => str(x, 40)) : []);
-    u = { id: s.id, cid, name, color: COLORS.includes(d.color) || (prem.ok && d.color === GOLD) ? d.color : COLORS[0], premium: !!prem.ok, tags, blocked, photo: cleanPhoto(d.photo), invisible: !!d.invisible, pid: pubId(cid), friendReqFrom: null, role: 'visitor', room: null, partner: null, last: null, voice: false, searchingSince: 0 };
+    u = { id: s.id, cid, name, color: COLORS.includes(d.color) || (prem.ok && d.color === GOLD) ? d.color : COLORS[0], premium: !!prem.ok, frame: prem.ok && FRAMES.includes(d.frame) ? d.frame : null, tags, blocked, photo: cleanPhoto(d.photo), invisible: !!d.invisible, pid: pubId(cid), friendReqFrom: null, role: 'visitor', room: null, partner: null, last: null, voice: false, searchingSince: 0 };
     const old = users.get(s.id);
     if (old) { u.last = old.last; old.blocked.forEach((c) => u.blocked.add(c)); }
     users.set(s.id, u);
@@ -729,7 +730,7 @@ io.on('connection', (s) => {
     const o = users.get(byPid.get(f.pid));
     if (!o || o.invisible) return cb({ error: 'Ton ami n’est pas en ligne.' });
     invites.set(o.id, { from: u.id, at: Date.now() });
-    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo, premium: !!u.premium });
+    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo, premium: !!u.premium, frame: u.frame });
     cb({ ok: true });
   });
   // Premium : « Revoir » la dernière personne (elle reçoit une invitation qu'elle peut refuser)
@@ -746,7 +747,7 @@ io.on('connection', (s) => {
     if (o.partner === u.id) return cb({ ok: true });
     lastRematch = Date.now();
     invites.set(o.id, { from: u.id, at: Date.now() });
-    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo, premium: !!u.premium, rematch: true });
+    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo, premium: !!u.premium, frame: u.frame, rematch: true });
     cb({ ok: true, name: o.name });
   });
   s.on('invite-answer', (d) => {
