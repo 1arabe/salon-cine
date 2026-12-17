@@ -415,3 +415,27 @@ html[data-theme=light] .snow i{background:#b9cfe0}
 .goVisit:hover{border-color:rgba(var(--accRgb),.6);background:var(--accSoft)}
 .goVisit:hover .icoDice{animation:diceRoll .8s cubic-bezier(.3,1.35,.5,1)}
 @media (prefers-reduced-motion:reduce){.goVisit:hover .icoDice{animation:diceRoll .8s cubic-bezier(.3,1.35,.5,1)!important}}
+/* ---------- vybe Premium ---------- */
+.premiumBtn{background:linear-gradient(135deg,#f3cf6b,#d99a2b);color:#2a1d05;border:0;border-radius:99px;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 4px 18px rgba(232,184,74,.28);white-space:nowrap}
+.premiumBtn:hover{filter:brightness(1.07)}
+body.isPremium .premiumBtn{background:var(--panel);color:#e8b84a;border:1px solid rgba(232,184,74,.5);box-shadow:none}
+.premTag{display:inline-block;margin-left:7px;padding:2px 7px;border-radius:99px;font-size:11px;font-weight:700;vertical-align:middle;color:#2a1d05;background:linear-gradient(135deg,#f3cf6b,#d99a2b)}
+.premDlg{display:none;flex-direction:column;gap:12px}
+.premDlg[open]{display:flex}
+.premHead{display:flex;justify-content:space-between;align-items:center}
+.premHead b{font-size:22px}.premHead span{color:#e8b84a}
+.premPerks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.premPerks li{display:flex;gap:10px;align-items:flex-start;line-height:1.35}
+.premPerks i{font-style:normal;width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:9px;background:rgba(232,184,74,.14)}
+.premPrice{margin:4px 0 0;text-align:center}
+.premBuy{background:linear-gradient(135deg,#f3cf6b,#d99a2b);color:#2a1d05;font-weight:800;font-size:16px;padding:13px;border-radius:14px;border:0;cursor:pointer}
+.premBuy:disabled{opacity:.6}
+.premMine,.premRestore{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.premMine p{margin:0}
+.premMine label,.premRestore label{font-size:13px;color:var(--dim)}
+.premMine .row,.premRestore .row{display:flex;gap:8px}
+.premMine input,.premRestore input{flex:1;min-width:0;font-size:13px}
+.premMsg{margin:0;min-height:1em;color:var(--err);font-size:14px}.premMsg.ok{color:var(--ok)}
+.premLegal{margin:0;font-size:12px}
+@media (max-width:520px){.premiumBtn{padding:6px 10px;font-size:12px}}
+@media (max-width:420px){.online{padding:6px 10px;font-size:13px;white-space:nowrap}}

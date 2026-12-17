@@ -26,6 +26,7 @@
   <header class="top">
     <div class="logo">vybe<span>✦</span></div>
     <div class="topRight">
+      <button type="button" class="premiumBtn" id="premiumBtn">✦ Passer Premium</button>
       <div class="online" id="onlinePill"><i></i><b id="onlineCount">…</b> en ligne</div>
       <button type="button" class="settingsBtn" id="settingsBtn" aria-label="Réglages" aria-expanded="false" title="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       <div class="settings hide" id="settings" role="dialog" aria-label="Réglages">
@@ -167,6 +168,33 @@
     </ul>
     <button value="ok">J'ai compris</button>
   </form>
+</dialog>
+
+<!-- Premium -->
+<dialog id="premiumDlg" class="premDlg">
+  <div class="premHead"><b>vybe <span>Premium</span> ✦</b><button type="button" class="iconBtn" id="premClose" aria-label="Fermer">✕</button></div>
+  <ul class="premPerks">
+    <li><i>⚡</i><span><b>Priorité</b> : tu passes devant dans la file pour rejoindre un salon</span></li>
+    <li><i>⏭</i><span><b>Suivant sans attendre</b> : plus de délai de 5 secondes</span></li>
+    <li><i>✦</i><span><b>Badge Premium</b> visible par la personne en face</span></li>
+    <li><i>🎨</i><span><b>Couleur Or</b> exclusive pour ton profil</span></li>
+    <li><i>📺</i><span><b>File d’attente de 100 vidéos</b> au lieu de 25</span></li>
+  </ul>
+  <p class="dim premPrice" id="premPrice"></p>
+  <button type="button" class="premBuy" id="premBuy">Passer Premium</button>
+  <p class="dim hide" id="premOff">Le Premium arrive bientôt.</p>
+  <div class="premMine hide" id="premMine">
+    <p id="premState"></p>
+    <button type="button" class="ghost" id="premManage">Gérer ou résilier mon abonnement</button>
+    <label for="premCode">Ton code Premium (pour l’activer sur un autre appareil)</label>
+    <div class="row"><input id="premCode" readonly><button type="button" class="ghost" id="premCopy">Copier</button></div>
+  </div>
+  <form class="premRestore" id="premRestore">
+    <label for="premRestoreCode">Déjà Premium sur un autre appareil ?</label>
+    <div class="row"><input id="premRestoreCode" placeholder="Colle ton code (sub_…)" autocomplete="off" maxlength="90"><button class="ghost">Activer</button></div>
+  </form>
+  <p class="premMsg" id="premMsg" role="status"></p>
+  <p class="dim premLegal">Paiement sécurisé par Stripe. Résiliable à tout moment, le Premium reste actif jusqu’à la fin du mois payé.</p>
 </dialog>
 
 <!-- Signalement -->

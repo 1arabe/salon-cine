@@ -18,8 +18,11 @@ const profile = Object.assign({ cid: crypto.randomUUID ? crypto.randomUUID() : S
 const save = () => store.set('vybe-profile', profile);
 save();
 $('name').value = profile.name;
+// ---------- Premium (état local) ----------
+const GOLD = '#e8b84a';
+let premiumCode = store.get('vybe-premium-code', null), isPremium = !!premiumCode && store.get('vybe-premium-on', false);
 function renderColors() {
-  $('colors').innerHTML = COLORS.map((c) => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Couleur ${c}" aria-pressed="${c === profile.color}"></button>`).join('');
+  $('colors').innerHTML = (isPremium ? [...COLORS, GOLD] : COLORS).map((c) => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Couleur ${c}" aria-pressed="${c === profile.color}"></button>`).join('');
 }
 renderColors();
 $('colors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; profile.color = b.dataset.c; save(); renderColors(); if (typeof renderPhoto === 'function') renderPhoto(); });
@@ -169,9 +172,9 @@ setInterval(syncClock, 30000);
 socket.on('online', (n) => { $('onlineCount').textContent = n.toLocaleString('fr-FR'); });
 
 function hello(cb) {
-  socket.emit('hello', { cid: profile.cid, name: profile.name, color: profile.color, tags: [], blocked: profile.blocked, photo: profile.photo || null, invisible: !!profile.invisible, adult: true }, (res) => {
+  socket.emit('hello', { cid: profile.cid, premium: premiumCode, name: profile.name, color: profile.color, tags: [], blocked: profile.blocked, photo: profile.photo || null, invisible: !!profile.invisible, adult: true }, (res) => {
     if (!res || res.error) { toHome(res ? res.error : 'Connexion impossible.'); return; }
-    ready = true; myPid = res.pid; gifsOn(res.gifs); syncClock(); refreshFriends(); cb && cb();
+    ready = true; myPid = res.pid; gifsOn(res.gifs); setPremium(!!res.premium); syncClock(); refreshFriends(); cb && cb();
   });
 }
 $('startForm').addEventListener('submit', (e) => {
@@ -263,7 +266,7 @@ function startCooldown() {
   matchedAt = Date.now();
   clearInterval(coolTimer);
   const tick = () => {
-    const left = Math.ceil((SKIP_COOLDOWN - (Date.now() - matchedAt)) / 1000);
+    const left = isPremium ? 0 : Math.ceil((SKIP_COOLDOWN - (Date.now() - matchedAt)) / 1000);
     if (left > 0 && state === 'matched') { $('nextBtn').classList.add('cool'); $('nextTxt').textContent = `Suivant · ${left}`; }
     else { clearInterval(coolTimer); $('nextBtn').classList.remove('cool'); if (!nextArmed) $('nextTxt').textContent = 'Suivant'; }
   };
@@ -272,7 +275,7 @@ function startCooldown() {
 socket.on('next-wait', () => { if (state === 'searching') setTimeout(() => socket.emit('next'), 700); }); // rare : horloge du serveur un peu en avance
 $('nextBtn').addEventListener('click', () => {
   if (state !== 'matched') return;
-  if (Date.now() - matchedAt < SKIP_COOLDOWN) { replay($('nextBtn'), 'shake'); return; }
+  if (!isPremium && Date.now() - matchedAt < SKIP_COOLDOWN) { replay($('nextBtn'), 'shake'); return; }
   if (Date.now() < nextArmed) {
     disarmNext(); socket.emit('next');
     if (role === 'host') { const n = partner ? partner.name : 'Le visiteur'; state = 'hosting'; voiceOff(true); renderWaiting(); sys(`Tu as fait sortir ${n}. En attente du prochain visiteur…`); }
@@ -345,7 +348,7 @@ function renderPartner(voiceOn) {
   if (!partner) return;
   $('partner').innerHTML = `
     ${avatar(partner)}
-    <div class="pinfo"><b>${esc(partner.name)}${partnerIsHost ? `<span class="crownMini" title="Hôte du salon">${CROWN}</span>` : ''}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
+    <div class="pinfo"><b>${esc(partner.name)}${partnerIsHost ? `<span class="crownMini" title="Hôte du salon">${CROWN}</span>` : ''}${partner.premium ? '<span class="premTag" title="Membre vybe Premium">✦ Premium</span>' : ''}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
     ${isFriend(partner.pid) ? '<span class="friendTag">Ami ✓</span>' : `<button type="button" class="addFriend" id="addFriend" ${friendReqSent ? 'disabled' : ''}>${friendReqSent ? 'Demande envoyée' : '+ Ajouter en ami'}</button>`}`;
 }
 
@@ -817,6 +820,79 @@ socket.on('blocked', (cid) => { if (!profile.blocked.includes(cid)) { profile.bl
 let bannerTimer = null;
 function showBanner(t, ms) { $('banner').textContent = t; $('banner').classList.remove('hide'); clearTimeout(bannerTimer); if (ms) bannerTimer = setTimeout(hideBanner, ms); }
 function hideBanner() { $('banner').classList.add('hide'); }
+
+// ---------- vybe Premium : abonnement Stripe ----------
+let premiumInfo = { enabled: false, price: '' }, premiumUntil = 0, premiumCancelling = false;
+const api = (url, body) => fetch(url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+  .then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(new Error(j.error || 'Erreur')))));
+function setPremium(on, st) {
+  isPremium = !!on && !!premiumCode;
+  store.set('vybe-premium-on', isPremium);
+  if (st) { premiumUntil = st.until || 0; premiumCancelling = !!st.cancelling; }
+  if (!isPremium && profile.color === GOLD) { profile.color = COLORS[0]; save(); renderPhoto(); }
+  document.body.classList.toggle('isPremium', isPremium);
+  $('premiumBtn').innerHTML = isPremium ? '✦ Premium' : '✦ Passer Premium';
+  renderColors(); renderPremium();
+}
+function renderPremium() {
+  const d = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  $('premPrice').textContent = premiumInfo.price ? premiumInfo.price + ', sans engagement' : '';
+  $('premBuy').classList.toggle('hide', isPremium || !premiumInfo.enabled);
+  $('premBuy').textContent = `Passer Premium · ${premiumInfo.price}`;
+  $('premOff').classList.toggle('hide', premiumInfo.enabled);
+  $('premMine').classList.toggle('hide', !isPremium);
+  $('premState').textContent = !isPremium ? '' : premiumUntil ? (premiumCancelling ? `Ton Premium s’arrête le ${d(premiumUntil)}.` : `Prochain renouvellement le ${d(premiumUntil)}.`) : 'Ton Premium est actif.';
+  $('premCode').value = premiumCode || '';
+  $('premRestore').classList.toggle('hide', isPremium);
+}
+function premiumMsg(t, ok) { $('premMsg').textContent = t || ''; $('premMsg').classList.toggle('ok', !!ok); }
+async function refreshPremium() {
+  if (!premiumCode) return setPremium(false);
+  try { const st = await api('/api/premium/status', { code: premiumCode }); setPremium(st.premium, st); } catch {}
+}
+$('premiumBtn').addEventListener('click', () => { premiumMsg(''); renderPremium(); $('premiumDlg').showModal(); refreshPremium(); });
+$('premClose').addEventListener('click', () => $('premiumDlg').close());
+$('premBuy').addEventListener('click', async () => {
+  $('premBuy').disabled = true; premiumMsg('Ouverture du paiement sécurisé…', true);
+  try { const { url } = await api('/api/premium/checkout', { cid: profile.cid }); location.href = url; }
+  catch (e) { premiumMsg(e.message); $('premBuy').disabled = false; }
+});
+$('premManage').addEventListener('click', async () => {
+  premiumMsg('Ouverture…', true);
+  try { const { url } = await api('/api/premium/portal', { code: premiumCode }); location.href = url; } catch (e) { premiumMsg(e.message); }
+});
+$('premCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(premiumCode); premiumMsg('Code copié. Garde-le pour toi : il donne accès à ton Premium.', true); }
+  catch { $('premCode').select(); premiumMsg('Sélectionne le code et copie-le.'); }
+});
+$('premRestore').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const code = $('premRestoreCode').value.trim();
+  if (!code) return;
+  try {
+    const st = await api('/api/premium/status', { code });
+    if (!st.premium) return premiumMsg('Ce code ne correspond à aucun abonnement actif.');
+    premiumCode = code; store.set('vybe-premium-code', code); setPremium(true, st);
+    $('premRestoreCode').value = ''; premiumMsg('Premium activé sur cet appareil ✦', true);
+    if (ready && state === 'home') hello();
+  } catch (err) { premiumMsg(err.message); }
+});
+// Retour depuis la page de paiement Stripe
+(async () => {
+  try { premiumInfo = await api('/api/premium/info'); } catch {}
+  const q = new URLSearchParams(location.search).get('premium');
+  if (q) history.replaceState(null, '', location.pathname);
+  if (q && q.startsWith('cs_')) {
+    $('premiumDlg').showModal(); premiumMsg('Validation du paiement…', true);
+    try {
+      const st = await api('/api/premium/claim', { session: q });
+      premiumCode = st.code; store.set('vybe-premium-code', st.code); setPremium(st.premium, st);
+      premiumMsg(st.premium ? 'Merci ! Ton Premium est actif ✦' : 'Paiement reçu, activation en cours… recharge la page dans une minute.', st.premium);
+      if (ready && state === 'home') hello();
+    } catch (e) { premiumMsg(e.message); }
+  } else if (q === 'annule') { $('premiumDlg').showModal(); premiumMsg('Paiement annulé, rien n’a été débité.'); }
+  if (premiumCode) refreshPremium(); else setPremium(false);
+})();
 
 renderStatus();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
