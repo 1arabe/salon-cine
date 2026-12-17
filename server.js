@@ -253,7 +253,7 @@ app.post('/api/premium/portal', premiumLimit, async (req, res) => {
 });
 
 const GOLD = '#e8b84a'; // couleur réservée aux Premium
-const FRAMES = ['neon', 'feu', 'coeurs', 'etoiles', 'couronne', 'sakura', 'glace', 'arcenciel', 'chat', 'galaxie']; // contours de photo (Premium)
+const FRAMES = ['vybeglow', 'rienflame', 'electric', 'manga', 'barbed', 'chains', 'japan', 'sakura', 'water', 'butterfly', 'crown', 'stars', 'smoke', 'topo', 'gaming', 'cyber', 'glitch', 'flame', 'toxic', 'blood', 'tribal', 'luxury', 'galaxy', 'moon', 'minimal', 'dark', 'dragon', 'rose']; // contours de photo (Premium), images dans public/frames
 const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59', '#f4f4f4'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
 const REACTIONS_PREMIUM = ['👑', '💎', '✨', '🤯']; // réactions réservées aux Premium
