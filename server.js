@@ -113,7 +113,7 @@ const STRIPE_KEY = (process.env.STRIPE_SECRET_KEY || '').trim();
 const STRIPE_API = process.env.STRIPE_API_BASE || 'https://api.stripe.com'; // modifiable pour les tests
 const PREMIUM_CENTS = Math.max(50, parseInt(process.env.PREMIUM_PRICE_CENTS, 10) || 299);
 const PREMIUM_YEAR_CENTS = Math.max(50, parseInt(process.env.PREMIUM_YEAR_PRICE_CENTS, 10) || 2499);
-const TRIAL_DAYS = Math.min(30, Math.max(0, parseInt(process.env.PREMIUM_TRIAL_DAYS ?? '3', 10) || 0)); // 0 = pas d'essai
+const TRIAL_DAYS = Math.min(30, Math.max(0, parseInt(process.env.PREMIUM_TRIAL_DAYS ?? '0', 10) || 0)); // 0 = pas d'essai
 const REF_DAYS = 7; // parrainage : jours offerts au parrain quand son filleul a payé
 const euros = (c) => (c / 100).toFixed(2).replace('.', ',') + ' €';
 const PREMIUM_LABEL = euros(PREMIUM_CENTS) + '/mois';
