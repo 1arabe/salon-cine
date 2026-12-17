@@ -13,8 +13,12 @@ const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤�
 const REACTIONS_PREMIUM = ['👑', '💎', '✨', '🤯'];
 // Contours de photo de profil (Premium), façon Discord
 const FRAMES = [
-  { id: 'neon', name: 'Néon' }, { id: 'feu', name: 'Flammes' }, { id: 'coeurs', name: 'Cœurs' }, { id: 'etoiles', name: 'Étoiles' }, { id: 'couronne', name: 'Couronne' },
-  { id: 'sakura', name: 'Sakura' }, { id: 'glace', name: 'Glace' }, { id: 'arcenciel', name: 'Arc-en-ciel' }, { id: 'chat', name: 'Oreilles de chat' }, { id: 'galaxie', name: 'Galaxie' },
+  { id: 'vybeglow', name: 'Vybe Glow' }, { id: 'rienflame', name: 'Rien Flame' }, { id: 'electric', name: 'Electric' }, { id: 'manga', name: 'Manga' }, { id: 'barbed', name: 'Barbed' },
+  { id: 'chains', name: 'Chains' }, { id: 'japan', name: 'Japan' }, { id: 'sakura', name: 'Sakura' }, { id: 'water', name: 'Water' }, { id: 'butterfly', name: 'Butterfly' },
+  { id: 'crown', name: 'Crown' }, { id: 'stars', name: 'Stars' }, { id: 'smoke', name: 'Smoke' }, { id: 'topo', name: 'Topo' }, { id: 'gaming', name: 'Gaming' },
+  { id: 'cyber', name: 'Cyber' }, { id: 'glitch', name: 'Glitch' }, { id: 'flame', name: 'Flame' }, { id: 'toxic', name: 'Toxic' }, { id: 'blood', name: 'Blood' },
+  { id: 'tribal', name: 'Tribal' }, { id: 'luxury', name: 'Luxury' }, { id: 'galaxy', name: 'Galaxy' }, { id: 'moon', name: 'Moon' }, { id: 'minimal', name: 'Minimal' },
+  { id: 'dark', name: 'Dark' }, { id: 'dragon', name: 'Dragon' }, { id: 'rose', name: 'Rose' },
 ];
 const EMOJIS = ['😂', '🤣', '😍', '🥰', '😭', '😮', '😱', '🤔', '😎', '🙄', '😴', '🤡', '🔥', '💀', '👀', '👏', '🙏', '💜', '❤️', '💯', '🍿', '🎬', '✨', '👍'];
 const REASONS = ['Photo inappropriée', 'Contenu sexuel', 'Harcèlement / insultes', 'Racisme / haine', 'Arnaque / pub', 'A l’air mineur', 'Autre'];
@@ -37,7 +41,7 @@ $('name').addEventListener('input', () => { profile.name = $('name').value.trim(
 // ---------- Avatar par défaut : l'initiale du pseudo ----------
 // Photo si la personne en a mis une, sinon l'initiale de son pseudo
 function avatar(p, size = 'big') {
-  if (p.frame && FRAMES.some((f) => f.id === p.frame)) return `<span class="pf pf-${p.frame} ${size}">${avatar({ ...p, frame: null }, size)}<i class="pfA"></i><i class="pfB"></i></span>`; // contour Premium
+  if (p.frame && FRAMES.some((f) => f.id === p.frame)) return `<span class="pf pf-${size}">${avatar({ ...p, frame: null }, size)}<img class="pfImg" src="frames/${p.frame}.webp" alt="" loading="lazy" decoding="async"></span>`; // contour Premium
   if (p.photo) return `<img class="av ${size} photo" alt="" src="${esc(p.photo)}" style="border-color:${esc(p.color)}">`;
   return `<span class="av ${size}" style="background:${esc(p.color)}">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span>`;
 }
@@ -52,8 +56,8 @@ function renderPhoto() {
   $('photoChange').textContent = has ? 'Changer' : 'Choisir une photo';
   // contour Premium sur ma photo (accueil)
   const pp = $('photoPick'), fr = typeof isPremium !== 'undefined' && isPremium && profile.frame;
-  pp.className = 'photoPick' + (fr ? ` pf pf-${profile.frame}` : '');
-  if (!pp.querySelector('.pfA')) pp.insertAdjacentHTML('beforeend', '<i class="pfA"></i><i class="pfB"></i>');
+  if (!pp.querySelector('.pfImg')) pp.insertAdjacentHTML('beforeend', '<img class="pfImg" alt="">');
+  const pi = pp.querySelector('.pfImg'); pi.classList.toggle('hide', !fr); if (fr) pi.src = `frames/${profile.frame}.webp`;
 }
 renderPhoto();
 const pickPhoto = () => $('photoFile').click();
