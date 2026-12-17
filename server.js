@@ -112,7 +112,29 @@ const str = (v, n) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').sli
 const STRIPE_KEY = (process.env.STRIPE_SECRET_KEY || '').trim();
 const STRIPE_API = process.env.STRIPE_API_BASE || 'https://api.stripe.com'; // modifiable pour les tests
 const PREMIUM_CENTS = Math.max(50, parseInt(process.env.PREMIUM_PRICE_CENTS, 10) || 299);
-const PREMIUM_LABEL = (PREMIUM_CENTS / 100).toFixed(2).replace('.', ',') + ' €/mois';
+const PREMIUM_YEAR_CENTS = Math.max(50, parseInt(process.env.PREMIUM_YEAR_PRICE_CENTS, 10) || 2499);
+const TRIAL_DAYS = Math.min(30, Math.max(0, parseInt(process.env.PREMIUM_TRIAL_DAYS ?? '3', 10) || 0)); // 0 = pas d'essai
+const REF_DAYS = 7; // parrainage : jours offerts au parrain quand son filleul a payé
+const euros = (c) => (c / 100).toFixed(2).replace('.', ',') + ' €';
+const PREMIUM_LABEL = euros(PREMIUM_CENTS) + '/mois';
+const PREMIUM_YEAR_LABEL = euros(PREMIUM_YEAR_CENTS) + '/an';
+const PREMIUM_YEAR_MONTHLY = euros(Math.round(PREMIUM_YEAR_CENTS / 12)) + '/mois';
+// Lien de parrainage : l'abonnement du parrain, chiffré (on ne montre jamais le code premium lui-même)
+const refKey = crypto.createHash('sha256').update('ref:' + SECRET).digest();
+function refToken(sub) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', refKey, iv);
+  const ct = Buffer.concat([c.update(sub, 'utf8'), c.final()]);
+  return Buffer.concat([iv, ct, c.getAuthTag()]).toString('base64url');
+}
+function refSub(tok) {
+  try {
+    const b = Buffer.from(String(tok).slice(0, 200), 'base64url');
+    const d = crypto.createDecipheriv('aes-256-gcm', refKey, b.subarray(0, 12));
+    d.setAuthTag(b.subarray(b.length - 16));
+    const sub = Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]).toString('utf8');
+    return /^sub_[A-Za-z0-9]{8,80}$/.test(sub) ? sub : null;
+  } catch { return null; }
+}
 const QUEUE_MAX = 25, QUEUE_MAX_PREMIUM = 100;
 const premiumCache = new Map(); // code -> { ok, until, at }
 const PREMIUM_CODE = /^sub_[A-Za-z0-9]{8,80}$/;
@@ -134,12 +156,32 @@ async function checkPremium(code) {
   if (!STRIPE_KEY || typeof code !== 'string' || !PREMIUM_CODE.test(code)) return { ok: false };
   const c = premiumCache.get(code);
   if (c && Date.now() - c.at < (c.ok ? 30 : 2) * 60 * 1000) return c;
-  const sub = await stripe('GET', '/v1/subscriptions/' + code);
+  const sub = await stripe('GET', '/v1/subscriptions/' + code, { 'expand[]': 'latest_invoice' });
   if (!sub) return c || { ok: false }; // Stripe ne répond pas : on garde l'ancien résultat
-  const res = { ok: ['active', 'trialing', 'past_due'].includes(sub.status), until: (sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end) || 0) * 1000, cancelling: !!sub.cancel_at_period_end, customer: sub.customer, at: Date.now() };
+  const item = sub.items && sub.items.data && sub.items.data[0];
+  const res = { ok: ['active', 'trialing', 'past_due'].includes(sub.status), until: periodEnd(sub) * 1000, cancelling: !!sub.cancel_at_period_end, trialing: sub.status === 'trialing', interval: (item && item.price && item.price.recurring && item.price.recurring.interval) || 'month', customer: sub.customer, at: Date.now() };
+  referralReward(sub); // le filleul a payé ? on offre la semaine au parrain
   if (premiumCache.size > 5000) premiumCache.clear();
   premiumCache.set(code, res);
   return res;
+}
+function periodEnd(sub) { const it = sub.items && sub.items.data && sub.items.data[0]; return sub.current_period_end || (it && it.current_period_end) || sub.trial_end || 0; }
+// Parrainage : quand un filleul a payé sa 1re facture, on décale le prochain paiement du parrain de 7 jours
+const rewarding = new Set();
+async function referralReward(sub) {
+  const md = sub.metadata || {}, ref = md.ref_sub, inv = sub.latest_invoice;
+  if (!ref || md.ref_done || ref === sub.id || !PREMIUM_CODE.test(ref) || rewarding.has(sub.id)) return;
+  if (!inv || typeof inv !== 'object' || inv.status !== 'paid' || !(inv.amount_paid > 0)) return;
+  rewarding.add(sub.id);
+  try {
+    if (!(await stripe('POST', '/v1/subscriptions/' + sub.id, { 'metadata[ref_done]': '1' }))) return; // marqué d'abord : jamais 2 fois
+    const r = await stripe('GET', '/v1/subscriptions/' + ref);
+    if (!r || !['active', 'trialing', 'past_due'].includes(r.status)) return;
+    const from = Math.max(periodEnd(r), r.trial_end || 0, Math.floor(Date.now() / 1000));
+    await stripe('POST', '/v1/subscriptions/' + ref, { trial_end: String(from + REF_DAYS * 86400), proration_behavior: 'none' });
+    premiumCache.delete(ref);
+    console.log('[PARRAINAGE] +' + REF_DAYS + ' jours pour', ref.slice(0, 12));
+  } finally { rewarding.delete(sub.id); }
 }
 const siteUrl = (req) => (process.env.PUBLIC_URL || `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers.host}`).replace(/\/$/, '');
 const premiumTries = new Map(); // ip -> { n, since } : évite qu'on spamme Stripe
@@ -152,17 +194,23 @@ function premiumLimit(req, res, next) {
   if (premiumTries.size > 10000) premiumTries.clear();
   next();
 }
-app.get('/api/premium/info', (req, res) => res.json({ enabled: !!STRIPE_KEY, price: PREMIUM_LABEL }));
+app.get('/api/premium/info', (req, res) => res.json({ enabled: !!STRIPE_KEY, price: PREMIUM_LABEL, yearPrice: PREMIUM_YEAR_LABEL, yearMonthly: PREMIUM_YEAR_MONTHLY, yearSave: Math.max(0, Math.round(100 - (PREMIUM_YEAR_CENTS * 100) / (PREMIUM_CENTS * 12))), trialDays: TRIAL_DAYS, refDays: REF_DAYS }));
 // 1) Bouton « Passer Premium » : on crée une page de paiement Stripe
 app.post('/api/premium/checkout', premiumLimit, async (req, res) => {
   if (!STRIPE_KEY) return res.status(503).json({ error: 'Le Premium n’est pas encore activé.' });
   const base = siteUrl(req);
+  const year = req.body && req.body.plan === 'year';
+  const ref = req.body && req.body.ref ? refSub(req.body.ref) : null;
+  const extra = {};
+  if (TRIAL_DAYS) extra['subscription_data[trial_period_days]'] = String(TRIAL_DAYS);
+  if (ref) extra['subscription_data[metadata][ref_sub]'] = ref;
   const s = await stripe('POST', '/v1/checkout/sessions', {
     mode: 'subscription',
+    ...extra,
     'line_items[0][quantity]': '1',
     'line_items[0][price_data][currency]': 'eur',
-    'line_items[0][price_data][unit_amount]': String(PREMIUM_CENTS),
-    'line_items[0][price_data][recurring][interval]': 'month',
+    'line_items[0][price_data][unit_amount]': String(year ? PREMIUM_YEAR_CENTS : PREMIUM_CENTS),
+    'line_items[0][price_data][recurring][interval]': year ? 'year' : 'month',
     'line_items[0][price_data][product_data][name]': 'vybe Premium',
     client_reference_id: str(req.body && req.body.cid, 40) || 'anonyme',
     allow_promotion_codes: 'true',
@@ -184,7 +232,14 @@ app.post('/api/premium/claim', premiumLimit, async (req, res) => {
   const st = await checkPremium(sub);
   res.json({ code: sub, ...pub(st) });
 });
-const pub = (st) => ({ premium: !!st.ok, until: st.until || 0, cancelling: !!st.cancelling });
+const pub = (st) => ({ premium: !!st.ok, until: st.until || 0, cancelling: !!st.cancelling, trialing: !!st.trialing, interval: st.interval || 'month' });
+// 5) Lien de parrainage (réservé aux Premium)
+app.post('/api/premium/ref', premiumLimit, async (req, res) => {
+  const code = req.body && req.body.code;
+  const st = await checkPremium(code);
+  if (!st.ok) return res.status(403).json({ error: 'Le parrainage est réservé aux Premium.' });
+  res.json({ link: siteUrl(req) + '/?ref=' + refToken(code), days: REF_DAYS });
+});
 // 3) Statut d'un code (fenêtre Premium, code collé sur un autre appareil)
 app.post('/api/premium/status', premiumLimit, async (req, res) => res.json(pub(await checkPremium(req.body && req.body.code))));
 // 4) Gérer / résilier : portail client Stripe
@@ -674,7 +729,7 @@ io.on('connection', (s) => {
     const o = users.get(byPid.get(f.pid));
     if (!o || o.invisible) return cb({ error: 'Ton ami n’est pas en ligne.' });
     invites.set(o.id, { from: u.id, at: Date.now() });
-    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo });
+    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo, premium: !!u.premium });
     cb({ ok: true });
   });
   // Premium : « Revoir » la dernière personne (elle reçoit une invitation qu'elle peut refuser)
@@ -691,7 +746,7 @@ io.on('connection', (s) => {
     if (o.partner === u.id) return cb({ ok: true });
     lastRematch = Date.now();
     invites.set(o.id, { from: u.id, at: Date.now() });
-    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo, rematch: true });
+    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo, premium: !!u.premium, rematch: true });
     cb({ ok: true, name: o.name });
   });
   s.on('invite-answer', (d) => {
