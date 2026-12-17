@@ -153,7 +153,7 @@ function letItSnow() {
   }
   box.innerHTML = h;
 }
-applyAccent(store.get('vybe-accent', 'violet'));
+applyAccent(store.get('vybe-accent', 'noel')); // thème Noël par défaut
 $('accentPick').addEventListener('click', (e) => { const b = e.target.closest('[data-accent]'); if (b) { store.set('vybe-accent', b.dataset.accent); applyAccent(b.dataset.accent); } });
 applyTheme(store.get('vybe-theme', 'dark'));
 $('themeSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-theme]'); if (b) { store.set('vybe-theme', b.dataset.theme); applyTheme(b.dataset.theme); } });
