@@ -469,3 +469,4 @@ body.isPremium .premiumBtn{background:var(--panel);color:#e8b84a;border:1px soli
 .pfOpt.on{border-color:#e8b84a;background:rgba(232,184,74,.1)}.pfOpt.locked{opacity:.75}
 .pf-big{width:56px;height:56px}.pf-small{width:30px;height:30px}
 .pf>.av{margin:0}
+.pf .av.photo{border:0}
