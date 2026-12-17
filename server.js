@@ -200,6 +200,8 @@ app.post('/api/premium/portal', premiumLimit, async (req, res) => {
 const GOLD = '#e8b84a'; // couleur réservée aux Premium
 const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59', '#f4f4f4'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
+const REACTIONS_PREMIUM = ['👑', '💎', '✨', '🤯']; // réactions réservées aux Premium
+const REMATCH_MS = 10 * 60 * 1000; // Premium : « Revoir » possible pendant 10 min
 
 const users = new Map();     // socket.id -> { id, cid, name, color, blocked:Set, role, room, partner, ... }
 const waiting = [];          // visiteurs qui cherchent un salon
@@ -421,6 +423,10 @@ function leaveRoom(u, reason, notify = true) {
   if (o) {
     o.partner = null; o.voice = false;
     o.last = u.cid; u.last = o.cid; // pas de re-rencontre immédiate
+    // Premium : on retient la dernière personne pour pouvoir la revoir
+    u.prev = { cid: o.cid, name: o.name, at: Date.now() };
+    o.prev = { cid: u.cid, name: u.name, at: Date.now() };
+    for (const x of [u, o]) if (x.premium && !x.blocked.has(x.prev.cid)) io.to(x.id).emit('can-rematch', { name: x.prev.name });
   }
   const hostStays = !!o && r.host === o.id;
   if (!hostStays) { rooms.delete(r.id); if (o) o.room = null; }
@@ -530,7 +536,7 @@ io.on('connection', (s) => {
   });
   s.on('typing', () => { if (u && u.partner) toPartner('typing'); });
   s.on('react', (e) => {
-    if (!u || !u.partner || !REACTIONS.includes(e) || Date.now() - lastReact < 250) return;
+    if (!u || !u.partner || !(REACTIONS.includes(e) || (u.premium && REACTIONS_PREMIUM.includes(e))) || Date.now() - lastReact < 250) return;
     lastReact = Date.now();
     s.emit('react', { e, mine: true }); toPartner('react', { e, mine: false });
   });
@@ -670,6 +676,23 @@ io.on('connection', (s) => {
     invites.set(o.id, { from: u.id, at: Date.now() });
     io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo });
     cb({ ok: true });
+  });
+  // Premium : « Revoir » la dernière personne (elle reçoit une invitation qu'elle peut refuser)
+  let lastRematch = 0;
+  s.on('rematch', (cb) => {
+    if (typeof cb !== 'function' || !u) return;
+    if (!u.premium) return cb({ error: 'Revoir la dernière personne est réservé aux Premium ✦' });
+    const p = u.prev;
+    if (!p || Date.now() - p.at > REMATCH_MS) return cb({ error: 'C’est trop tard pour revoir cette personne.' });
+    if (Date.now() - lastRematch < 5000) return cb({ error: 'Attends un peu avant de redemander.' });
+    const o = [...users.values()].find((x) => x.cid === p.cid);
+    if (!o || o.cid === u.cid) return cb({ error: `${p.name} n’est plus en ligne.` });
+    if (u.blocked.has(o.cid) || o.blocked.has(u.cid) || isBanned(o.cid)) return cb({ error: `Tu ne peux pas revoir ${p.name}.` });
+    if (o.partner === u.id) return cb({ ok: true });
+    lastRematch = Date.now();
+    invites.set(o.id, { from: u.id, at: Date.now() });
+    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo, rematch: true });
+    cb({ ok: true, name: o.name });
   });
   s.on('invite-answer', (d) => {
     if (!u || !d) return;
