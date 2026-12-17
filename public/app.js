@@ -41,7 +41,7 @@ $('name').addEventListener('input', () => { profile.name = $('name').value.trim(
 // ---------- Avatar par défaut : l'initiale du pseudo ----------
 // Photo si la personne en a mis une, sinon l'initiale de son pseudo
 function avatar(p, size = 'big') {
-  if (p.frame && FRAMES.some((f) => f.id === p.frame)) return `<span class="pf pf-${size}">${avatar({ ...p, frame: null }, size)}<img class="pfImg" src="frames/${p.frame}.webp" alt="" loading="lazy" decoding="async"></span>`; // contour Premium
+  if (p.frame && FRAMES.some((f) => f.id === p.frame)) return `<span class="pf pf-${size}" style="--m:url(frames/${p.frame}.m.webp)">${avatar({ ...p, frame: null }, size)}<img class="pfImg" src="frames/${p.frame}.webp" alt="" loading="lazy" decoding="async"></span>`; // contour Premium : la photo remplit exactement l'intérieur du contour
   if (p.photo) return `<img class="av ${size} photo" alt="" src="${esc(p.photo)}" style="border-color:${esc(p.color)}">`;
   return `<span class="av ${size}" style="background:${esc(p.color)}">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span>`;
 }
@@ -50,7 +50,7 @@ function avatar(p, size = 'big') {
 function renderPhoto() {
   const has = !!profile.photo;
   $('photoImg').classList.toggle('hide', !has); $('photoPh').classList.toggle('hide', has);
-  $('photoPh').textContent = (profile.name || '?').slice(0, 1).toUpperCase(); $('photoPick').style.background = has ? '' : profile.color;
+  $('photoPh').textContent = (profile.name || '?').slice(0, 1).toUpperCase(); $('photoPick').style.background = has ? '' : profile.color; $('photoPick').style.setProperty('--ppc', profile.color);
   if (has) $('photoImg').src = profile.photo;
   $('photoRemove').classList.toggle('hide', !has);
   $('photoChange').textContent = has ? 'Changer' : 'Choisir une photo';
@@ -58,6 +58,7 @@ function renderPhoto() {
   const pp = $('photoPick'), fr = typeof isPremium !== 'undefined' && isPremium && profile.frame;
   if (!pp.querySelector('.pfImg')) pp.insertAdjacentHTML('beforeend', '<img class="pfImg" alt="">');
   const pi = pp.querySelector('.pfImg'); pi.classList.toggle('hide', !fr); if (fr) pi.src = `frames/${profile.frame}.webp`;
+  pp.classList.toggle('pfOn', !!fr); pp.style.setProperty('--m', fr ? `url(frames/${profile.frame}.m.webp)` : '');
 }
 renderPhoto();
 const pickPhoto = () => $('photoFile').click();

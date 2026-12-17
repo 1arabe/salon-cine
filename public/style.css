@@ -470,3 +470,9 @@ body.isPremium .premiumBtn{background:var(--panel);color:#e8b84a;border:1px soli
 .pf-big{width:56px;height:56px}.pf-small{width:30px;height:30px}
 .pf>.av{margin:0}
 .pf .av.photo{border:0}
+/* La photo remplit exactement l'intérieur du contour (masque par contour) */
+.pf>.av{position:absolute;left:50%;top:50%;width:113.6%;height:113.6%;transform:translate(-50%,-50%);border-radius:0;border:0;margin:0;-webkit-mask:var(--m) center/125% 125% no-repeat;mask:var(--m) center/125% 125% no-repeat;z-index:1}
+.photoPick.pfOn{background:none!important;overflow:visible}
+.photoPick.pfOn #photoPh,.photoPick.pfOn #photoImg{position:absolute;left:50%;top:50%;width:113.6%;height:113.6%;transform:translate(-50%,-50%);border-radius:0;-webkit-mask:var(--m) center/125% 125% no-repeat;mask:var(--m) center/125% 125% no-repeat;z-index:1}
+.photoPick.pfOn #photoPh{background:var(--ppc)}
+.photoPick.pfOn .camBadge{display:none}
