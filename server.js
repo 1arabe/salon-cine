@@ -105,6 +105,99 @@ app.post('/admin/api/action', requireAdmin, (req, res) => {
 });
 
 const str = (v, n) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, n) : '');
+
+// ---------- vybe Premium : abonnement mensuel via Stripe (clé dans STRIPE_SECRET_KEY sur Render) ----------
+// Pas de compte ni de base de données : après le paiement, le navigateur garde un « code premium »
+// (l'identifiant de l'abonnement Stripe). On redemande à Stripe s'il est toujours actif (avec cache).
+const STRIPE_KEY = (process.env.STRIPE_SECRET_KEY || '').trim();
+const STRIPE_API = process.env.STRIPE_API_BASE || 'https://api.stripe.com'; // modifiable pour les tests
+const PREMIUM_CENTS = Math.max(50, parseInt(process.env.PREMIUM_PRICE_CENTS, 10) || 299);
+const PREMIUM_LABEL = (PREMIUM_CENTS / 100).toFixed(2).replace('.', ',') + ' €/mois';
+const QUEUE_MAX = 25, QUEUE_MAX_PREMIUM = 100;
+const premiumCache = new Map(); // code -> { ok, until, at }
+const PREMIUM_CODE = /^sub_[A-Za-z0-9]{8,80}$/;
+async function stripe(method, pathname, params) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const body = params ? new URLSearchParams(params).toString() : undefined;
+    const r = await fetch(STRIPE_API + pathname + (method === 'GET' && body ? '?' + body : ''), {
+      method, signal: ctl.signal,
+      headers: { Authorization: 'Bearer ' + STRIPE_KEY, ...(method !== 'GET' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+      body: method !== 'GET' ? body : undefined,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { console.warn('Stripe', pathname, r.status, j.error && j.error.message); return null; }
+    return j;
+  } catch (e) { console.warn('Stripe', e.message); return null; } finally { clearTimeout(t); }
+}
+async function checkPremium(code) {
+  if (!STRIPE_KEY || typeof code !== 'string' || !PREMIUM_CODE.test(code)) return { ok: false };
+  const c = premiumCache.get(code);
+  if (c && Date.now() - c.at < (c.ok ? 30 : 2) * 60 * 1000) return c;
+  const sub = await stripe('GET', '/v1/subscriptions/' + code);
+  if (!sub) return c || { ok: false }; // Stripe ne répond pas : on garde l'ancien résultat
+  const res = { ok: ['active', 'trialing', 'past_due'].includes(sub.status), until: (sub.current_period_end || (sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].current_period_end) || 0) * 1000, cancelling: !!sub.cancel_at_period_end, customer: sub.customer, at: Date.now() };
+  if (premiumCache.size > 5000) premiumCache.clear();
+  premiumCache.set(code, res);
+  return res;
+}
+const siteUrl = (req) => (process.env.PUBLIC_URL || `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers.host}`).replace(/\/$/, '');
+const premiumTries = new Map(); // ip -> { n, since } : évite qu'on spamme Stripe
+function premiumLimit(req, res, next) {
+  const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+  const t = premiumTries.get(ip) || { n: 0, since: Date.now() };
+  if (Date.now() - t.since > 60000) { t.n = 0; t.since = Date.now(); }
+  if (++t.n > 20) return res.status(429).json({ error: 'Trop de demandes, réessaie dans une minute.' });
+  premiumTries.set(ip, t);
+  if (premiumTries.size > 10000) premiumTries.clear();
+  next();
+}
+app.get('/api/premium/info', (req, res) => res.json({ enabled: !!STRIPE_KEY, price: PREMIUM_LABEL }));
+// 1) Bouton « Passer Premium » : on crée une page de paiement Stripe
+app.post('/api/premium/checkout', premiumLimit, async (req, res) => {
+  if (!STRIPE_KEY) return res.status(503).json({ error: 'Le Premium n’est pas encore activé.' });
+  const base = siteUrl(req);
+  const s = await stripe('POST', '/v1/checkout/sessions', {
+    mode: 'subscription',
+    'line_items[0][quantity]': '1',
+    'line_items[0][price_data][currency]': 'eur',
+    'line_items[0][price_data][unit_amount]': String(PREMIUM_CENTS),
+    'line_items[0][price_data][recurring][interval]': 'month',
+    'line_items[0][price_data][product_data][name]': 'vybe Premium',
+    client_reference_id: str(req.body && req.body.cid, 40) || 'anonyme',
+    allow_promotion_codes: 'true',
+    locale: 'fr',
+    success_url: base + '/?premium={CHECKOUT_SESSION_ID}',
+    cancel_url: base + '/?premium=annule',
+  });
+  if (!s || !s.url) return res.status(502).json({ error: 'Le paiement ne répond pas. Réessaie dans un instant.' });
+  res.json({ url: s.url });
+});
+// 2) Retour du paiement : on échange l'identifiant de la session contre le code premium
+app.post('/api/premium/claim', premiumLimit, async (req, res) => {
+  const id = str(req.body && req.body.session, 200);
+  if (!STRIPE_KEY || !/^cs_[A-Za-z0-9_]{8,190}$/.test(id)) return res.status(400).json({ error: 'Paiement introuvable.' });
+  const s = await stripe('GET', '/v1/checkout/sessions/' + id);
+  const sub = s && (typeof s.subscription === 'string' ? s.subscription : s.subscription && s.subscription.id);
+  if (!s || s.status !== 'complete' || !sub) return res.status(402).json({ error: 'Le paiement n’est pas terminé.' });
+  premiumCache.delete(sub);
+  const st = await checkPremium(sub);
+  res.json({ code: sub, ...pub(st) });
+});
+const pub = (st) => ({ premium: !!st.ok, until: st.until || 0, cancelling: !!st.cancelling });
+// 3) Statut d'un code (fenêtre Premium, code collé sur un autre appareil)
+app.post('/api/premium/status', premiumLimit, async (req, res) => res.json(pub(await checkPremium(req.body && req.body.code))));
+// 4) Gérer / résilier : portail client Stripe
+app.post('/api/premium/portal', premiumLimit, async (req, res) => {
+  const st = await checkPremium(req.body && req.body.code);
+  if (!st.customer) return res.status(400).json({ error: 'Code premium inconnu.' });
+  const p = await stripe('POST', '/v1/billing_portal/sessions', { customer: st.customer, return_url: siteUrl(req) + '/' });
+  if (!p || !p.url) return res.status(502).json({ error: 'Le portail d’abonnement n’est pas disponible. Réessaie plus tard.' });
+  premiumCache.delete(req.body.code); // le statut peut changer après un passage au portail
+  res.json({ url: p.url });
+});
+
+const GOLD = '#e8b84a'; // couleur réservée aux Premium
 const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59', '#f4f4f4'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
 
@@ -251,7 +344,7 @@ async function gifSearch(q, uid) {
 const online = () => io.engine.clientsCount;
 const byPid = new Map();    // identifiant public -> socket.id (pour joindre ses amis)
 const invites = new Map();  // socket.id invité -> { from: socket.id, at }
-const publicUser = (u) => ({ pid: u.pid, name: u.name, color: u.color, tags: u.tags, photo: u.photo });
+const publicUser = (u) => ({ pid: u.pid, name: u.name, color: u.color, tags: u.tags, photo: u.photo, premium: !!u.premium });
 // Photo de profil : petite image JPEG/WebP en base64 (redimensionnée par le navigateur), rien d'autre
 const PHOTO = /^data:image\/(jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
 const cleanPhoto = (p) => (typeof p === 'string' && p.length < (p.startsWith('data:image/gif') ? 560000 : 60000) && PHOTO.test(p) ? p : null); // GIF animé : ~400 Ko max
@@ -304,7 +397,9 @@ function tryMatch(v) {
 function fillRoom(r) {
   if (!rooms.has(r.id) || !isOpen(r)) return;
   const h = users.get(r.host);
-  const i = waiting.findIndex((id) => { const v = users.get(id); return v && canMatch(v, h); });
+  const ok = (id) => { const v = users.get(id); return v && canMatch(v, h); };
+  let i = waiting.findIndex((id) => ok(id) && users.get(id).premium); // les Premium passent en premier
+  if (i < 0) i = waiting.findIndex(ok);
   if (i < 0) return;
   const v = users.get(waiting.splice(i, 1)[0]);
   joinRoom(v, r, false);
@@ -369,20 +464,22 @@ io.on('connection', (s) => {
 
   s.emit('online', online());
 
-  s.on('hello', (d, cb) => {
+  s.on('hello', async (d, cb) => {
     if (typeof cb !== 'function' || (u && (u.room || waiting.includes(u.id)))) return;
+    const prem = await checkPremium(d && d.premium);
+    if (!s.connected || (u && (u.room || waiting.includes(u.id)))) return;
     const cid = str(d && d.cid, 40) || s.id;
     if (isBanned(cid)) return cb({ error: `Tu es exclu de vybe jusqu’au ${new Date(bans.get(cid)).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` });
     if (!(d && d.adult === true)) return cb({ error: 'vybe est réservé aux personnes de 18 ans et plus.' });
     const name = str(d.name, 20) || 'Inconnu';
     const tags = Array.isArray(d.tags) ? [...new Set(d.tags.map((t) => str(t, 20).toLowerCase()).filter(Boolean))].slice(0, 5) : [];
     const blocked = new Set(Array.isArray(d.blocked) ? d.blocked.slice(0, 200).map((x) => str(x, 40)) : []);
-    u = { id: s.id, cid, name, color: COLORS.includes(d.color) ? d.color : COLORS[0], tags, blocked, photo: cleanPhoto(d.photo), invisible: !!d.invisible, pid: pubId(cid), friendReqFrom: null, role: 'visitor', room: null, partner: null, last: null, voice: false, searchingSince: 0 };
+    u = { id: s.id, cid, name, color: COLORS.includes(d.color) || (prem.ok && d.color === GOLD) ? d.color : COLORS[0], premium: !!prem.ok, tags, blocked, photo: cleanPhoto(d.photo), invisible: !!d.invisible, pid: pubId(cid), friendReqFrom: null, role: 'visitor', room: null, partner: null, last: null, voice: false, searchingSince: 0 };
     const old = users.get(s.id);
     if (old) { u.last = old.last; old.blocked.forEach((c) => u.blocked.add(c)); }
     users.set(s.id, u);
     byPid.set(u.pid, s.id);
-    cb({ ok: true, online: online(), pid: u.pid, gifs: GIF_PROVIDER });
+    cb({ ok: true, online: online(), pid: u.pid, gifs: GIF_PROVIDER, premium: u.premium });
   });
 
   s.on('time', (...a) => { const cb = a[a.length - 1]; if (typeof cb === 'function') cb(Date.now()); });
@@ -393,7 +490,7 @@ io.on('connection', (s) => {
   s.on('next', () => {
     if (!u || Date.now() - lastNext < 1200) return;
     const p = pairOf();
-    if (p && u.partner && Date.now() - p.startedAt < SKIP_COOLDOWN - 500) return s.emit('next-wait'); // petite marge pour le réseau
+    if (p && u.partner && !u.premium && Date.now() - p.startedAt < SKIP_COOLDOWN - 500) return s.emit('next-wait'); // petite marge pour le réseau
     lastNext = Date.now();
     if (isHost()) { const v = partnerOf(u); if (v) { leaveRoom(v, 'kicked', false); io.to(v.id).emit('partner-left', { reason: 'kicked', stay: false, name: u.name }); } return; }
     leaveRoom(u, 'next');
@@ -451,7 +548,8 @@ io.on('connection', (s) => {
     const { src, id, title } = media;
     const item = { qid: ++p.qSeq, src, id, title, by: u.name };
     if (p.video && !p.ended) { // une vidéo est en cours -> file d'attente
-      if (p.queue.length >= 25) return s.emit('err', 'La file d’attente est pleine (25 vidéos).');
+      const max = u.premium ? QUEUE_MAX_PREMIUM : QUEUE_MAX;
+      if (p.queue.length >= max) return s.emit('err', `La file d’attente est pleine (${max} vidéos).` + (u.premium ? '' : ' Avec Premium, c’est 100.'));
       p.queue.push(item);
       return sendQueue(p, { title, by: u.name });
     }
