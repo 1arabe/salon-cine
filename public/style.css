@@ -439,3 +439,13 @@ body.isPremium .premiumBtn{background:var(--panel);color:#e8b84a;border:1px soli
 .premLegal{margin:0;font-size:12px}
 @media (max-width:520px){.premiumBtn{padding:6px 10px;font-size:12px}}
 @media (max-width:420px){.online{padding:6px 10px;font-size:13px;white-space:nowrap}}
+/* Premium : pseudo brillant, bulles dorées, réactions, bouton Revoir */
+.premName{background:linear-gradient(90deg,#d99a2b,#fff1c1,#e8b84a,#d99a2b);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:premShine 3s linear infinite}
+@keyframes premShine{to{background-position:-250% 0}}
+.bubble.mine.prem{background:linear-gradient(135deg,#f3cf6b,#d99a2b);color:#2a1d05}
+.bubble.theirs.prem{border-color:rgba(232,184,74,.6);box-shadow:inset 3px 0 0 #e8b84a,0 0 12px rgba(232,184,74,.18)}
+.reactBar .premReact{background:rgba(232,184,74,.14);border-color:rgba(232,184,74,.45)}
+.rematch{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:linear-gradient(135deg,#f3cf6b,#d99a2b);color:#2a1d05;border:0;border-radius:99px;padding:11px 18px;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 8px 28px rgba(0,0,0,.45);max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rematch:disabled{opacity:.6}
+.rematch.hide{display:none}
+@media (prefers-reduced-motion:reduce){.premName{animation:none}}

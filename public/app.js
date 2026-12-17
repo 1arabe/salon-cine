@@ -10,6 +10,7 @@ function replay(el, cls) { if (!el) return; el.classList.remove(cls); void el.of
 
 const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59', '#f4f4f4'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
+const REACTIONS_PREMIUM = ['👑', '💎', '✨', '🤯'];
 const EMOJIS = ['😂', '🤣', '😍', '🥰', '😭', '😮', '😱', '🤔', '😎', '🙄', '😴', '🤡', '🔥', '💀', '👀', '👏', '🙏', '💜', '❤️', '💯', '🍿', '🎬', '✨', '👍'];
 const REASONS = ['Photo inappropriée', 'Contenu sexuel', 'Harcèlement / insultes', 'Racisme / haine', 'Arnaque / pub', 'A l’air mineur', 'Autre'];
 
@@ -348,7 +349,7 @@ function renderPartner(voiceOn) {
   if (!partner) return;
   $('partner').innerHTML = `
     ${avatar(partner)}
-    <div class="pinfo"><b>${esc(partner.name)}${partnerIsHost ? `<span class="crownMini" title="Hôte du salon">${CROWN}</span>` : ''}${partner.premium ? '<span class="premTag" title="Membre vybe Premium">✦ Premium</span>' : ''}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
+    <div class="pinfo"><b>${partner.premium ? `<span class="premName">${esc(partner.name)}</span>` : esc(partner.name)}${partnerIsHost ? `<span class="crownMini" title="Hôte du salon">${CROWN}</span>` : ''}${partner.premium ? '<span class="premTag" title="Membre vybe Premium">✦ Premium</span>' : ''}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
     ${isFriend(partner.pid) ? '<span class="friendTag">Ami ✓</span>' : `<button type="button" class="addFriend" id="addFriend" ${friendReqSent ? 'disabled' : ''}>${friendReqSent ? 'Demande envoyée' : '+ Ajouter en ami'}</button>`}`;
 }
 
@@ -426,7 +427,7 @@ let inviteFrom = null, inviteTimer = null;
 socket.on('invite', (f) => {
   inviteFrom = f.pid;
   $('inviteWho').innerHTML = `${avatar(f)}
-    <div><b>${esc(f.name)}</b> t’invite à regarder YouTube ensemble${state === 'matched' || state === 'hosting' ? '<br><span class="dim">Si tu acceptes, tu quittes la personne avec qui tu es.</span>' : ''}</div>`;
+    <div><b>${esc(f.name)}</b> ${f.rematch ? '<span class="premTag">✦ Premium</span> voudrait te revoir pour regarder ensemble' : 't’invite à regarder YouTube ensemble'}${state === 'matched' || state === 'hosting' ? '<br><span class="dim">Si tu acceptes, tu quittes la personne avec qui tu es.</span>' : ''}</div>`;
   if (fsOn) exitFs();
   if (!$('inviteDlg').open) $('inviteDlg').showModal();
   clearTimeout(inviteTimer); inviteTimer = setTimeout(() => { if ($('inviteDlg').open) $('inviteDlg').close('no'); }, 60000);
@@ -491,6 +492,7 @@ socket.on('chat', (m) => {
   if (state !== 'matched' && state !== 'leaving') return;
   const d = document.createElement('div'); d.className = 'bubble ' + (m.mine ? 'mine' : 'theirs');
   if (!m.mine && partner) d.style.setProperty('--c', partner.color);
+  if (m.mine ? isPremium : partner && partner.premium) d.classList.add('prem'); // bulle dorée Premium
   if (m.gif) {
     d.classList.add('gifMsg');
     const im = new Image(); im.alt = 'GIF'; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer';
@@ -552,7 +554,11 @@ $('gifGrid').addEventListener('click', (e) => {
 $('emojiPop').addEventListener('click', (e) => { const b = e.target.closest('[data-e]'); if (b) { $('msg').value += b.dataset.e; $('msg').focus(); } });
 
 // ---------- Réactions ----------
-$('reactBar').innerHTML = REACTIONS.map((r) => `<button type="button" data-r="${r}" aria-label="Réaction ${r}">${r}</button>`).join('');
+function renderReactBar() {
+  $('reactBar').innerHTML = REACTIONS.map((r) => `<button type="button" data-r="${r}" aria-label="Réaction ${r}">${r}</button>`).join('')
+    + (isPremium ? REACTIONS_PREMIUM.map((r) => `<button type="button" class="premReact" data-r="${r}" aria-label="Réaction Premium ${r}" title="Réaction Premium">${r}</button>`).join('') : '');
+}
+renderReactBar();
 $('reactBar').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b && state === 'matched') { replay(b, 'pop'); socket.emit('react', b.dataset.r); } });
 socket.on('react', ({ e, mine }) => {
   const box = document.getElementById('floaters'); if (!box) return;
@@ -832,8 +838,29 @@ function setPremium(on, st) {
   if (!isPremium && profile.color === GOLD) { profile.color = COLORS[0]; save(); renderPhoto(); }
   document.body.classList.toggle('isPremium', isPremium);
   $('premiumBtn').innerHTML = isPremium ? '✦ Premium' : '✦ Passer Premium';
-  renderColors(); renderPremium();
+  renderColors(); renderPremium(); renderReactBar();
+  if (!isPremium) hideRematch();
 }
+// Premium : bouton « Revoir » après avoir quitté quelqu'un
+let rematchTimer = null;
+function hideRematch() { $('rematchBtn').classList.add('hide'); clearTimeout(rematchTimer); }
+socket.on('can-rematch', ({ name }) => {
+  if (!isPremium) return;
+  $('rematchName').textContent = name;
+  $('rematchBtn').disabled = false;
+  $('rematchBtn').classList.remove('hide'); replay($('rematchBtn'), 'viewIn');
+  clearTimeout(rematchTimer); rematchTimer = setTimeout(hideRematch, 2 * 60 * 1000);
+});
+socket.on('matched', hideRematch);
+$('rematchBtn').addEventListener('click', () => {
+  $('rematchBtn').disabled = true;
+  socket.emit('rematch', (res) => {
+    if (!res || res.error) { showBanner((res && res.error) || 'Impossible pour le moment.', 4000); $('rematchBtn').disabled = false; return; }
+    showBanner(`Invitation envoyée à ${res.name || $('rematchName').textContent} ✦`, 4000);
+    if (state === 'home') $('friendMsg').textContent = `Invitation envoyée à ${res.name || $('rematchName').textContent} ✦`;
+    hideRematch();
+  });
+});
 function renderPremium() {
   const d = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   $('premPrice').textContent = premiumInfo.price ? premiumInfo.price + ', sans engagement' : '';
