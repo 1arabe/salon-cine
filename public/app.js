@@ -25,6 +25,7 @@ const REASONS = ['Photo inappropriée', 'Contenu sexuel', 'Harcèlement / insult
 
 // ---------- Profil ----------
 const profile = Object.assign({ cid: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2), name: '', color: COLORS[0], tags: [], blocked: [] }, store.get('vybe-profile', {}));
+profile.blocked = []; // le blocage a été retiré : tout le monde est débloqué
 const save = () => store.set('vybe-profile', profile);
 save();
 $('name').value = profile.name;
@@ -833,8 +834,6 @@ $('reportDlg').addEventListener('close', () => {
   socket.emit('report', (r ? r.value : '') + ($('reportTxt').value.trim() ? ' — ' + $('reportTxt').value.trim() : ''));
   if (role === 'host') { state = 'hosting'; voiceOff(true); renderWaiting(); } else startSearch();
 });
-$('blockBtn').addEventListener('click', () => { if (state === 'matched') { socket.emit('block'); if (role === 'host') { state = 'hosting'; voiceOff(true); renderWaiting(); } else startSearch(); showBanner('Personne bloquée : tu ne la recroiseras plus.', 3000); } });
-socket.on('blocked', (cid) => { if (!profile.blocked.includes(cid)) { profile.blocked.push(cid); profile.blocked = profile.blocked.slice(-200); save(); } });
 
 // ---------- Bandeau ----------
 let bannerTimer = null;

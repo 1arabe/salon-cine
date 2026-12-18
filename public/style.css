@@ -138,7 +138,7 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;paddin
 .round .slash{display:inline}
 .round.on{background:var(--ok);border-color:var(--ok);color:#06140c;animation:talkRing 1.6s infinite}
 .round.on .slash{display:none}
-#reportBtn:hover,#blockBtn:hover{color:#ffb3b8;border-color:#6b2a33}
+#reportBtn:hover{color:#ffb3b8;border-color:#6b2a33}
 .next{flex:1;min-height:52px;border-radius:16px;font-size:18px;font-weight:700;background:linear-gradient(135deg,var(--acc),var(--accDeep))}
 .next.confirm{background:linear-gradient(135deg,#e5484d,#c2363b);font-size:16px;white-space:nowrap}
 .next.confirm svg{display:none}
