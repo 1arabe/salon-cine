@@ -42,17 +42,20 @@ $('name').addEventListener('input', () => { profile.name = $('name').value.trim(
 
 // ---------- Avatar par défaut : l'initiale du pseudo ----------
 // Photo si la personne en a mis une, sinon l'initiale de son pseudo
+// Photo de profil par défaut : silhouette de la couleur choisie sur fond sombre
+const COLOR_OK = /^#[0-9a-f]{6}$/i;
+const silhouette = (c) => `<svg class="sil" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#262626"/><circle cx="50" cy="42" r="19" fill="${COLOR_OK.test(c) ? c : '#8e8e8e'}"/><ellipse cx="50" cy="97" rx="34" ry="29" fill="${COLOR_OK.test(c) ? c : '#8e8e8e'}"/></svg>`;
 function avatar(p, size = 'big') {
   if (p.frame && FRAMES.some((f) => f.id === p.frame)) return `<span class="pf pf-${size}" style="--m:url(frames/${p.frame}.m.webp)">${avatar({ ...p, frame: null }, size)}<img class="pfImg" src="frames/${p.frame}.webp" alt="" loading="lazy" decoding="async"></span>`; // contour Premium : la photo remplit exactement l'intérieur du contour
   if (p.photo) return `<img class="av ${size} photo" alt="" src="${esc(p.photo)}" style="border-color:${esc(p.color)}">`;
-  return `<span class="av ${size}" style="background:${esc(p.color)}">${esc((p.name || '?').slice(0, 1).toUpperCase())}</span>`;
+  return `<span class="av ${size} silAv">${silhouette(p.color)}</span>`;
 }
 
 // ---------- Photo de profil ----------
 function renderPhoto() {
   const has = !!profile.photo;
   $('photoImg').classList.toggle('hide', !has); $('photoPh').classList.toggle('hide', has);
-  $('photoPh').textContent = (profile.name || '?').slice(0, 1).toUpperCase(); $('photoPick').style.background = has ? '' : profile.color; $('photoPick').style.setProperty('--ppc', profile.color);
+  $('photoPh').innerHTML = silhouette(profile.color); $('photoPick').style.background = has ? '' : '#262626'; $('photoPick').style.setProperty('--ppc', profile.color);
   if (has) $('photoImg').src = profile.photo;
   $('photoRemove').classList.toggle('hide', !has);
   $('photoChange').textContent = has ? 'Changer' : 'Choisir une photo';
