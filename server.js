@@ -253,7 +253,7 @@ app.post('/api/premium/portal', premiumLimit, async (req, res) => {
 });
 
 const GOLD = '#e8b84a'; // couleur réservée aux Premium
-const FRAMES = ['biocristal', 'astrolabe', 'chrome', 'prisme']; // contours de photo (Premium), images dans public/frames
+const FRAMES = []; // contours de photo retirés
 const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59', '#f4f4f4'];
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
 const REACTIONS_PREMIUM = ['👑', '💎', '✨', '🤯']; // réactions réservées aux Premium
