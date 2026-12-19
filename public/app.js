@@ -210,6 +210,13 @@ socket.on('connect', () => {
   else if (profile.name && store.get('vybe-adult', false)) hello(); // pour que tes amis puissent t'inviter depuis l'accueil
 });
 socket.on('disconnect', () => { if (state !== 'home') showBanner('Connexion perdue… reconnexion en cours.'); });
+let myBuild = null, buildWarned = false;
+socket.on('build', (b) => { // le site a été mis à jour pendant que la page était ouverte
+  if (!myBuild) { myBuild = b; return; }
+  if (b === myBuild) return;
+  if (state === 'home') { location.reload(); return; }
+  if (!buildWarned) { buildWarned = true; sys('🔄 vybe vient d’être mis à jour : recharge la page pour que tout marche bien (images…).'); }
+});
 socket.on('banned', (m) => toHome(m));
 socket.on('err', (m) => showBanner(m));
 socket.on('info', (m) => showBanner(m, 3500));
@@ -590,7 +597,7 @@ socket.on('chat', (m) => {
   d.append(t);
   $('chat').append(d); $('chat').scrollTop = $('chat').scrollHeight;
   if (!m.mine) $('typing').textContent = '';
-  if (m.img) fsShow('🖼 Image', m.mine ? 'mine' : 'theirs', m.mine ? null : partner && partner.color, m.mine ? 'Toi' : partner && partner.name, m.mine ? m.img.src : null); else
+  if (m.img) fsShow(m.mine ? '🖼 Image' : '🖼 Image reçue : sors du plein écran pour la voir', m.mine ? 'mine' : 'theirs', m.mine ? null : partner && partner.color, m.mine ? 'Toi' : partner && partner.name, m.mine ? m.img.src : null); else
   fsShow(m.gif ? 'GIF' : m.text, m.mine ? 'mine' : 'theirs', m.mine ? null : partner && partner.color, m.mine ? 'Toi' : partner && partner.name, m.gif && m.gif.url);
 });
 $('chatForm').addEventListener('submit', (e) => {
