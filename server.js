@@ -754,6 +754,30 @@ io.on('connection', (s) => {
     io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo, premium: !!u.premium, frame: u.frame });
     cb({ ok: true });
   });
+  // Premium : liste des personnes déjà vues (gardée dans le navigateur) → qui est en ligne, et réinviter
+  s.on('seen-status', (list, cb) => {
+    if (typeof cb !== 'function' || !u || !u.premium || !Array.isArray(list)) return typeof cb === 'function' && cb({});
+    const res = {};
+    for (const pid of list.slice(0, 40)) if (typeof pid === 'string' && pid.length < 80) {
+      const o = users.get(byPid.get(pid));
+      res[pid] = !o || o.invisible ? 'off' : o.partner ? 'busy' : 'on';
+    }
+    cb(res);
+  });
+  let lastReinvite = 0;
+  s.on('reinvite', (d, cb) => {
+    if (typeof cb !== 'function' || !u || !d || typeof d.pid !== 'string') return;
+    if (!u.premium) return cb({ error: 'Réinviter les gens déjà vus est réservé aux Premium ✦' });
+    if (Date.now() - lastReinvite < 4000) return cb({ error: 'Attends un peu avant de renvoyer une invitation.' });
+    const o = users.get(byPid.get(d.pid));
+    if (!o || o.invisible || o.cid === u.cid) return cb({ error: 'Cette personne n’est pas en ligne.' });
+    if (u.blocked.has(o.cid) || o.blocked.has(u.cid) || isBanned(o.cid)) return cb({ error: 'Tu ne peux pas inviter cette personne.' });
+    if (o.partner === u.id) return cb({ error: `Tu es déjà avec ${o.name}.` });
+    lastReinvite = Date.now();
+    invites.set(o.id, { from: u.id, at: Date.now() });
+    io.to(o.id).emit('invite', { pid: u.pid, name: u.name, color: u.color, photo: u.photo, premium: !!u.premium, frame: u.frame, rematch: true });
+    cb({ ok: true, name: o.name });
+  });
   // Premium : « Revoir » la dernière personne (elle reçoit une invitation qu'elle peut refuser)
   let lastRematch = 0;
   s.on('rematch', (cb) => {
