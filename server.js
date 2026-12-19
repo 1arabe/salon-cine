@@ -21,7 +21,9 @@ const INVITE_MS = 60000;          // délai avant de pouvoir passer à quelqu'un
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 7e5 });
-app.use(express.static(path.join(__dirname, 'public')));
+// Version du site : change à chaque déploiement, pour que les pages ouvertes se mettent à jour
+const BUILD = crypto.createHash('sha1').update(['app.js', 'style.css', 'index.html'].map((f) => { try { return fs.readFileSync(path.join(__dirname, 'public', f)); } catch { return ''; } }).join('|')).digest('hex').slice(0, 10);
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res, p) => { if (/\.(html|js|css)$/.test(p)) res.setHeader('Cache-Control', 'no-cache'); } }));
 app.use(express.json({ limit: '10kb' }));
 
 // ---------- Portail admin (mot de passe dans la variable ADMIN_PASSWORD sur Render) ----------
@@ -521,6 +523,7 @@ function logReport(entry) {
 }
 
 io.on('connection', (s) => {
+  s.emit('build', BUILD);
   let u = null;
   let lastChat = 0, lastNext = 0, lastReact = 0;
   const pairOf = () => roomOf(u);
