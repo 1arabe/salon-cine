@@ -259,6 +259,7 @@ const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤�
 const REACTIONS_PREMIUM = ['👑', '💎', '✨', '🤯']; // réactions réservées aux Premium
 const REMATCH_MS = 10 * 60 * 1000; // Premium : « Revoir » possible pendant 10 min
 
+const FRIEND_REQUESTS = false; // demandes d'amis désactivées (mettre true pour les remettre)
 const users = new Map();     // socket.id -> { id, cid, name, color, blocked:Set, role, room, partner, ... }
 const waiting = [];          // visiteurs qui cherchent un salon
 const rooms = new Map();     // roomId -> { id, host, members:[socket.id], video, ended, queue, playback, startedAt }
@@ -715,6 +716,7 @@ io.on('connection', (s) => {
   s.on('presence', (on) => { if (u) u.invisible = !on; });
   let lastFriendReq = 0, lastInvite = 0;
   s.on('friend-request', () => {
+    if (!FRIEND_REQUESTS) return; // demandes d'amis désactivées
     const p = partnerOf(u);
     if (!p || Date.now() - lastFriendReq < 5000) return;
     lastFriendReq = Date.now();
