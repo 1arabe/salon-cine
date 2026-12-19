@@ -883,19 +883,30 @@ remoteAudio.autoplay = true;
 function makePc() {
   if (pc) return pc;
   pc = new RTCPeerConnection(RTC);
-  localStream.getTracks().forEach((t) => pc.addTrack(t, localStream));
+  if (localStream) localStream.getTracks().forEach((t) => pc.addTrack(t, localStream));
   pc.onicecandidate = (e) => e.candidate && socket.emit('signal', { candidate: e.candidate });
-  pc.ontrack = (e) => { remoteAudio.srcObject = e.streams[0]; remoteAudio.play().catch(() => {}); };
+  pc.ontrack = (e) => { remoteAudio.srcObject = e.streams[0] || new MediaStream([e.track]); playRemote(); };
   return pc;
 }
+let soundTapArmed = false;
+function playRemote() { // le navigateur peut bloquer le son tant qu'on n'a pas touché la page
+  remoteAudio.play().catch(() => {
+    if (soundTapArmed) return; soundTapArmed = true;
+    showBanner('🔊 Touche l’écran pour entendre ' + (partner ? partner.name : 'l’autre'));
+    document.addEventListener('pointerdown', () => { soundTapArmed = false; hideBanner(); remoteAudio.play().catch(() => {}); }, { once: true });
+  });
+}
+function closePc() { if (pc) { try { pc.close(); } catch {} pc = null; } pending = []; }
+socket.on('voice-reset', () => { closePc(); remoteAudio.srcObject = null; });
 socket.on('voice-call', async () => {
-  if (!localStream) return;
+  if (state !== 'matched') return;
   const p = makePc();
+  if (!localStream) p.addTransceiver('audio', { direction: 'recvonly' });
   await p.setLocalDescription(await p.createOffer());
   socket.emit('signal', { sdp: p.localDescription });
 });
 socket.on('signal', async (d) => {
-  if (!localStream || !d) return;
+  if (state !== 'matched' || !d) return;
   const p = makePc();
   try {
     if (d.sdp) {
@@ -910,8 +921,7 @@ socket.on('signal', async (d) => {
 socket.on('partner-voice', (on) => {
   partnerVoice = on;
   renderPartner(on);
-  sys(on ? `${partner ? partner.name : 'L’autre'} a activé son micro${localStream ? '.' : micAllowed ? ' : active le tien pour parler.' : ' : appuie sur ton micro pour lui demander de parler aussi.'}` : `${partner ? partner.name : 'L’autre'} a coupé son micro.`);
-  if (!on && pc) { try { pc.close(); } catch {} pc = null; pending = []; }
+  sys(on ? `🔊 ${partner ? partner.name : 'L’autre'} a activé son micro : tu l’entends${localStream ? '.' : micAllowed ? '. Active le tien si tu veux parler aussi.' : '. Appuie sur ton micro si tu veux parler aussi.'}` : `${partner ? partner.name : 'L’autre'} a coupé son micro.`);
 });
 async function voiceOn() {
   if (state !== 'matched') return;
@@ -922,12 +932,10 @@ async function voiceOn() {
   socket.emit('voice', true);
 }
 function voiceOff(silent) {
-  if (!localStream) return;
-  if (!silent) socket.emit('voice', false);
-  if (pc) { try { pc.close(); } catch {} pc = null; }
-  pending = [];
+  if (!localStream) { if (silent) { closePc(); remoteAudio.srcObject = null; } return; }
+  if (!silent) socket.emit('voice', false); // le serveur refait la connexion si l'autre parle encore
+  else { closePc(); remoteAudio.srcObject = null; }
   localStream.getTracks().forEach((t) => t.stop()); localStream = null;
-  remoteAudio.srcObject = null;
   $('micBtn').classList.remove('on'); $('micBtn').title = 'Activer mon micro';
 }
 // Micro sur demande : il faut que l'autre accepte (sauf entre amis)
