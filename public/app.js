@@ -217,17 +217,6 @@ socket.on('info', (m) => showBanner(m, 3500));
 socket.on('announce', (t) => { if (state === 'home') { $('homeErr').textContent = '📢 ' + t; } else { showBanner('📢 ' + t, 10000); sys('📢 Annonce : ' + t); } });
 socket.on('closed', () => { if (state !== 'home') toHome('Ce salon a été fermé par un modérateur.'); });
 
-// ---------- Ambiance du salon ----------
-const AMBIS = [['', '✨', 'Tout'], ['musique', '🎵', 'Musique'], ['gaming', '🎮', 'Gaming'], ['drole', '😂', 'Drôle'], ['films', '🎬', 'Films & séries'], ['anime', '🎌', 'Anime'], ['docu', '📚', 'Docu'], ['sport', '⚽', 'Sport']];
-let ambiance = store.get('vybe-ambiance', ''); if (!AMBIS.some((a) => a[0] === ambiance)) ambiance = '';
-let roomTheme = null;
-const ambLabel = (k) => { const a = AMBIS.find((x) => x[0] === k && k); return a ? `${a[1]} ${a[2]}` : ''; };
-function renderAmbis() {
-  $('ambis').innerHTML = AMBIS.map(([k, e, l]) => `<button type="button" role="radio" data-amb="${k}" aria-checked="${k === ambiance}">${e} ${l}</button>`).join('');
-}
-renderAmbis();
-$('ambis').addEventListener('click', (e) => { const b = e.target.closest('[data-amb]'); if (!b) return; ambiance = b.dataset.amb; store.set('vybe-ambiance', ambiance); renderAmbis(); });
-
 // ---------- États ----------
 function startSearch() {
   state = 'searching'; role = 'visitor';
@@ -235,7 +224,7 @@ function startSearch() {
   $('home').classList.add('hide'); $('chatroom').classList.remove('hide');
   $('searching').classList.remove('hide'); replay($('searching'), 'viewIn');
   renderRoomsInfo();
-  socket.emit('search', ambiance || null);
+  socket.emit('search');
 }
 // Visiteur : combien de salons sont ouverts en ce moment
 let openRooms = null;
@@ -252,9 +241,7 @@ $('partner').addEventListener('click', (e) => {
   socket.emit('stop'); startSearch();
 });
 function renderRoomsInfo() {
-  $('searchInfo').textContent = ambiance
-    ? `On cherche un salon ${ambLabel(ambiance)}… s’il n’y en a pas, tu entres dans un autre salon au bout de 20 s.`
-    : openRooms === 0 ? 'Aucun salon libre pour l’instant… dès qu’un hôte en ouvre un, tu y entres.' : 'Tu vas entrer au hasard chez quelqu’un';
+  $('searchInfo').textContent = openRooms === 0 ? 'Aucun salon libre pour l’instant… dès qu’un hôte en ouvre un, tu y entres.' : 'Tu vas entrer au hasard chez quelqu’un';
 }
 $('becomeHost').addEventListener('click', () => { socket.emit('stop'); startHosting(); });
 // Hôte : ouvre son salon et attend les visiteurs
@@ -263,15 +250,15 @@ function startHosting() {
   leaveMatchUi();
   $('home').classList.add('hide'); $('chatroom').classList.remove('hide'); $('searching').classList.add('hide');
   $('chat').innerHTML = '';
-  roomTheme = ambiance || null; renderWaiting();
-  sys(`Ton salon${roomTheme ? ' ' + ambLabel(roomTheme) : ''} est ouvert ✦ Lance une vidéo : les visiteurs arriveront en plein dedans.`);
-  socket.emit('host-open', ambiance || null);
+  renderWaiting();
+  sys('Ton salon est ouvert ✦ Lance une vidéo : les visiteurs arriveront en plein dedans.');
+  socket.emit('host-open');
 }
 socket.on('hosting', ({ room, now: srv }) => { offset = srv - Date.now(); if (room && room.video) { video = room.video; playback = room.playback; renderStage(); renderNow(); } });
 function renderWaiting() {
   partner = null;
   $('partner').innerHTML = `<span class="av big waitAv"><span class="spinRing"></span></span>
-    <div class="pinfo"><b>En attente d’un visiteur…</b><span class="dim">Ton salon${roomTheme ? ' ' + ambLabel(roomTheme) : ''} est ouvert · les visiteurs arrivent au hasard</span></div>
+    <div class="pinfo"><b>En attente d’un visiteur…</b><span class="dim">Ton salon est ouvert · les visiteurs arrivent au hasard</span></div>
     <button type="button" class="ghost goVisit" id="goVisit" title="Fermer ton salon et entrer au hasard chez un autre hôte"><span class="miniIco"><svg class="icoDice" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 20.8 7 12 11.8 3.2 7z"/><path d="M3.2 7 12 11.8v10L3.2 17z"/><path d="M20.8 7 12 11.8v10l8.8-4.8z"/><path d="M12 2.2 20.8 7v10L12 21.8 3.2 17V7zM3.2 7 12 11.8 20.8 7M12 11.8v10" fill="none" stroke-width="1.1"/><circle cx="12" cy="7" r=".9"/><circle cx="6" cy="11.4" r=".95"/><circle cx="9.2" cy="16.6" r=".95"/><circle cx="15.2" cy="13" r=".95"/><circle cx="18" cy="16.2" r=".95"/></svg></span><span>Aller chez quelqu’un</span><small id="goVisitN"></small></button>`;
   renderGoVisit();
   clearInterval(coolTimer); disarmNext();
@@ -323,7 +310,6 @@ let partner = null, video = null, playback = { playing: false, t: 0, at: 0 };
 socket.on('matched', ({ partner: p, role: r, friends, room, now: srv }) => {
   offset = srv - Date.now();
   rememberSeen(p);
-  roomTheme = (room && room.theme) || null;
   const keepRoom = r === 'host' && state === 'hosting'; // l'hôte garde sa vidéo et sa file
   if (keepRoom) { friendReqSent = false; disarmNext(); voiceOff(true); }
   else if (state !== 'searching') leaveMatchUi();
@@ -383,7 +369,7 @@ function renderPartner(voiceOn) {
   if (!partner) return;
   $('partner').innerHTML = `
     ${avatar(partner)}
-    <div class="pinfo"><b>${esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}${roomTheme ? ` <i class="ambTag">${ambLabel(roomTheme)}</i>` : ''}</span></div>
+    <div class="pinfo"><b>${esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
     ${isFriend(partner.pid) ? '<span class="friendTag">Ami ✓</span>' : !FRIEND_REQUESTS ? '' : `<button type="button" class="addFriend" id="addFriend" ${friendReqSent ? 'disabled' : ''}>${friendReqSent ? 'Demande envoyée' : '+ Ajouter en ami'}</button>`}`;
 }
 
