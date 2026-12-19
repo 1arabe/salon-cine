@@ -565,7 +565,21 @@ socket.on('chat', (m) => {
   if (state !== 'matched' && state !== 'leaving') return;
   const d = document.createElement('div'); d.className = 'bubble ' + (m.mine ? 'mine' : 'theirs');
   if (!m.mine && partner) d.style.setProperty('--c', partner.color);
-  if (m.gif) {
+  if (m.img) {
+    d.classList.add('gifMsg', 'imgMsg');
+    const im = new Image(); im.alt = 'Image'; im.decoding = 'async';
+    im.width = m.img.w; im.height = m.img.h;
+    im.addEventListener('load', () => { const c = $('chat'); if (c.scrollHeight - c.scrollTop - c.clientHeight < 400) c.scrollTop = c.scrollHeight; });
+    im.src = m.img.src; d.append(im);
+    if (!m.mine) { // image reçue floutée jusqu'au clic
+      d.classList.add('veiled');
+      const v = document.createElement('span'); v.className = 'imgVeil'; v.textContent = 'Appuie pour voir l’image'; d.append(v);
+    }
+    d.addEventListener('click', () => {
+      if (d.classList.contains('veiled')) { d.classList.remove('veiled'); return; }
+      fetch(m.img.src).then((r) => r.blob()).then((b) => window.open(URL.createObjectURL(b), '_blank'));
+    });
+  } else if (m.gif) {
     d.classList.add('gifMsg');
     const im = new Image(); im.alt = 'GIF'; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer';
     if (m.gif.w && m.gif.h) { im.width = m.gif.w; im.height = m.gif.h; }
@@ -576,6 +590,7 @@ socket.on('chat', (m) => {
   d.append(t);
   $('chat').append(d); $('chat').scrollTop = $('chat').scrollHeight;
   if (!m.mine) $('typing').textContent = '';
+  if (m.img) fsShow('🖼 Image', m.mine ? 'mine' : 'theirs', m.mine ? null : partner && partner.color, m.mine ? 'Toi' : partner && partner.name, m.mine ? m.img.src : null); else
   fsShow(m.gif ? 'GIF' : m.text, m.mine ? 'mine' : 'theirs', m.mine ? null : partner && partner.color, m.mine ? 'Toi' : partner && partner.name, m.gif && m.gif.url);
 });
 $('chatForm').addEventListener('submit', (e) => {
@@ -592,6 +607,34 @@ socket.on('typing', () => {
 });
 $('emojiPop').innerHTML = EMOJIS.map((e) => `<button type="button" data-e="${e}">${e}</button>`).join('');
 $('emojiBtn').addEventListener('click', () => { closeGifs(); $('emojiPop').classList.toggle('hide'); });
+
+// ---------- Images (Premium) ----------
+$('imgBtn').addEventListener('click', () => {
+  if (state !== 'matched') return;
+  if (!isPremium) { premiumMsg('Envoyer des images est réservé aux Premium ✦'); renderPremium(); $('premiumDlg').showModal(); refreshPremium(); return; }
+  $('imgFile').value = ''; $('imgFile').click();
+});
+async function shrinkImage(f) { // redimensionne (1280 px max) et compresse en JPEG < ~450 Ko
+  const bmp = await createImageBitmap(f);
+  let max = 1280, q = 0.82, out = null, w = 0, h = 0;
+  for (let i = 0; i < 6; i++) {
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height)); w = Math.max(1, Math.round(bmp.width * k)); h = Math.max(1, Math.round(bmp.height * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(bmp, 0, 0, w, h);
+    out = c.toDataURL('image/jpeg', q);
+    if (out.length < 450000) break;
+    max = Math.round(max * 0.8); q = Math.max(0.6, q - 0.06);
+  }
+  bmp.close && bmp.close();
+  return out.length < 590000 ? { src: out, w, h } : null;
+}
+$('imgFile').addEventListener('change', async () => {
+  const f = $('imgFile').files[0]; if (!f || state !== 'matched') return;
+  if (!/^image\//.test(f.type)) return sys('Ce fichier n’est pas une image.');
+  try { const r = await shrinkImage(f); if (!r) return sys('Image trop lourde.'); socket.emit('img', r); }
+  catch { sys('Impossible de lire cette image.'); }
+});
+socket.on('img-slow', () => sys('Attends un peu avant d’envoyer une autre image.'));
 
 // ---------- GIFs ----------
 let gifQ = null, gifTimer = null, gifSeq = 0;
