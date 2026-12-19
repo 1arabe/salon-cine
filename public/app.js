@@ -13,14 +13,13 @@ const COLORS = ['#8b7cf6', '#ff6fb5', '#3cc8ff', '#4fd18b', '#ffb020', '#ff7a59'
 const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤️'];
 const REACTIONS_PREMIUM = ['👑', '💎', '✨', '🤯'];
 // Contours de photo de profil (Premium), façon Discord
-const FRAMES = [
-  { id: 'biocristal', name: 'Bio-Cristal' }, { id: 'astrolabe', name: 'Chrono-Astrolabe' }, { id: 'chrome', name: 'Chrome Liquide' }, { id: 'prisme', name: 'Prisme' },
-];
+const FRAMES = []; // contours de photo retirés
 const EMOJIS = ['😂', '🤣', '😍', '🥰', '😭', '😮', '😱', '🤔', '😎', '🙄', '😴', '🤡', '🔥', '💀', '👀', '👏', '🙏', '💜', '❤️', '💯', '🍿', '🎬', '✨', '👍'];
 const REASONS = ['Photo inappropriée', 'Contenu sexuel', 'Harcèlement / insultes', 'Racisme / haine', 'Arnaque / pub', 'A l’air mineur', 'Autre'];
 
 // ---------- Profil ----------
 const profile = Object.assign({ cid: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2), name: '', color: COLORS[0], tags: [], blocked: [] }, store.get('vybe-profile', {}));
+profile.frame = null; // contours de photo retirés
 profile.blocked = []; // le blocage a été retiré : tout le monde est débloqué
 const save = () => store.set('vybe-profile', profile);
 save();

@@ -462,6 +462,7 @@ body.isPremium .premiumBtn{background:var(--panel);color:#e8b84a;border:1px soli
 .pf{position:relative;display:inline-grid;place-items:center;flex:none;border-radius:50%}
 .pfImg{position:absolute;left:50%;top:50%;width:175%;height:175%;max-width:none;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
 .photoPick .pfImg{width:175%;height:175%;border-radius:0}
+.pfBox[hidden]{display:none!important}
 .pfBox{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .pfPick{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 6px;padding:16px 4px 2px}
 .pfOpt{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:2px solid transparent;border-radius:14px;padding:10px 2px 6px;color:var(--ink);cursor:pointer;min-width:0}
