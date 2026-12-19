@@ -85,7 +85,7 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:6px;paddin
 .now{display:flex;align-items:center;gap:10px;margin-right:auto;color:var(--acc2)}
 .now b{color:var(--ink);font-size:17px}
 .now .dim{font-size:14px}
-.reactBar{display:flex;gap:6px;flex-wrap:wrap}
+.reactBar{display:none!important;gap:6px;flex-wrap:wrap} /* réactions emoji désactivées */
 .reactBar button{background:var(--panel);border:1px solid var(--line);font-size:20px;padding:4px 8px;min-height:42px;min-width:44px;border-radius:12px}
 .reactBar button:hover{background:var(--panel2);transform:translateY(-3px) scale(1.08)}
 .banner{background:var(--bannerBg);border:1px solid var(--bannerLine);border-radius:14px;padding:10px 14px;font-size:15px}
