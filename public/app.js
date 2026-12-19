@@ -14,12 +14,7 @@ const REACTIONS = ['😂', '😍', '😮', '😢', '🔥', '👏', '💀', '❤�
 const REACTIONS_PREMIUM = ['👑', '💎', '✨', '🤯'];
 // Contours de photo de profil (Premium), façon Discord
 const FRAMES = [
-  { id: 'vybeglow', name: 'Vybe Glow' }, { id: 'rienflame', name: 'Rien Flame' }, { id: 'electric', name: 'Electric' }, { id: 'manga', name: 'Manga' }, { id: 'barbed', name: 'Barbed' },
-  { id: 'chains', name: 'Chains' }, { id: 'japan', name: 'Japan' }, { id: 'sakura', name: 'Sakura' }, { id: 'water', name: 'Water' }, { id: 'butterfly', name: 'Butterfly' },
-  { id: 'crown', name: 'Crown' }, { id: 'stars', name: 'Stars' }, { id: 'smoke', name: 'Smoke' }, { id: 'topo', name: 'Topo' }, { id: 'gaming', name: 'Gaming' },
-  { id: 'cyber', name: 'Cyber' }, { id: 'glitch', name: 'Glitch' }, { id: 'flame', name: 'Flame' }, { id: 'toxic', name: 'Toxic' }, { id: 'blood', name: 'Blood' },
-  { id: 'tribal', name: 'Tribal' }, { id: 'luxury', name: 'Luxury' }, { id: 'galaxy', name: 'Galaxy' }, { id: 'moon', name: 'Moon' }, { id: 'minimal', name: 'Minimal' },
-  { id: 'dark', name: 'Dark' }, { id: 'dragon', name: 'Dragon' }, { id: 'rose', name: 'Rose' },
+  { id: 'biocristal', name: 'Bio-Cristal' }, { id: 'astrolabe', name: 'Chrono-Astrolabe' }, { id: 'chrome', name: 'Chrome Liquide' }, { id: 'prisme', name: 'Prisme' },
 ];
 const EMOJIS = ['😂', '🤣', '😍', '🥰', '😭', '😮', '😱', '🤔', '😎', '🙄', '😴', '🤡', '🔥', '💀', '👀', '👏', '🙏', '💜', '❤️', '💯', '🍿', '🎬', '✨', '👍'];
 const REASONS = ['Photo inappropriée', 'Contenu sexuel', 'Harcèlement / insultes', 'Racisme / haine', 'Arnaque / pub', 'A l’air mineur', 'Autre'];
