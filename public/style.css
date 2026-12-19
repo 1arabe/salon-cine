@@ -484,3 +484,4 @@ body.isPremium .premiumBtn{background:var(--panel);color:#e8b84a;border:1px soli
 .seenUnlock{margin-top:2px;min-height:42px;border-radius:12px;font-weight:700;background:linear-gradient(135deg,#f5c542,#e0a01f);color:#231a02}
 .av.silAv{background:#262626;overflow:hidden;padding:0}
 .av.silAv svg,.photoPick #photoPh svg.sil{width:100%;height:100%;display:block}
+svg.sil *{stroke:none}
