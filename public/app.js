@@ -192,7 +192,7 @@ socket.on('online', (n) => { $('onlineCount').textContent = n.toLocaleString('fr
 function hello(cb) {
   socket.emit('hello', { cid: profile.cid, premium: premiumCode, frame: profile.frame || null, name: profile.name, color: profile.color, tags: [], blocked: profile.blocked, photo: profile.photo || null, invisible: !!profile.invisible, adult: true }, (res) => {
     if (!res || res.error) { toHome(res ? res.error : 'Connexion impossible.'); return; }
-    ready = true; myPid = res.pid; gifsOn(res.gifs); setPremium(!!res.premium); syncClock(); refreshFriends(); cb && cb();
+    ready = true; myPid = res.pid; gifsOn(res.gifs); setPremium(!!res.premium); syncClock(); refreshFriends(); refreshSeen(); cb && cb();
   });
 }
 $('startForm').addEventListener('submit', (e) => {
@@ -309,6 +309,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fsOn) { 
 let partner = null, video = null, playback = { playing: false, t: 0, at: 0 };
 socket.on('matched', ({ partner: p, role: r, friends, room, now: srv }) => {
   offset = srv - Date.now();
+  rememberSeen(p);
   const keepRoom = r === 'host' && state === 'hosting'; // l'hôte garde sa vidéo et sa file
   if (keepRoom) { friendReqSent = false; disarmNext(); voiceOff(true); }
   else if (state !== 'searching') leaveMatchUi();
@@ -441,7 +442,60 @@ $('friendList').addEventListener('click', (e) => {
   });
   ready ? send() : hello(send);
 });
-socket.on('invite-declined', ({ name }) => { pendingInvite = null; $('friendMsg').textContent = `${name} a refusé ton invitation.`; if (state !== 'home') showBanner(`${name} a refusé ton invitation.`, 3500); });
+// ---------- Premium : « Déjà vus » (historique gardé dans ce navigateur) ----------
+let seen = store.get('vybe-seen', []), seenStatus = {};
+if (!Array.isArray(seen)) seen = [];
+function rememberSeen(p) {
+  if (!p || !p.pid || p.pid === myPid) return;
+  seen = [{ pid: p.pid, name: p.name, color: p.color, at: Date.now() }, ...seen.filter((x) => x.pid !== p.pid)].slice(0, 30);
+  store.set('vybe-seen', seen); renderSeen();
+}
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
+function renderSeen() {
+  $('seenBox').classList.toggle('hide', !seen.length);
+  $('seenBox').classList.toggle('locked', !isPremium);
+  if (!isPremium) {
+    $('seenHint').textContent = 'Retrouve les personnes avec qui tu as regardé et réinvite-les';
+    $('seenList').innerHTML = seen.slice(0, 3).map((f) => `<div class="friend blur">${avatar(f, 'small')}<span class="fname"><b>${esc(f.name)}</b><small>${ago(f.at)}</small></span></div>`).join('')
+      + `<button type="button" class="seenUnlock" id="seenUnlock">✦ Débloquer avec Premium</button>`;
+    return;
+  }
+  $('seenHint').textContent = 'Les personnes avec qui tu as regardé : réinvite-les';
+  const order = { on: 0, busy: 1, off: 2 };
+  const list = [...seen].sort((a, b) => (order[seenStatus[a.pid] || 'off'] - order[seenStatus[b.pid] || 'off']) || b.at - a.at);
+  $('seenList').innerHTML = list.map((f) => {
+    const st = seenStatus[f.pid] || 'off';
+    const label = { on: 'en ligne', busy: 'en train de regarder', off: 'hors ligne' }[st];
+    return `<div class="friend"><i class="dot ${st}"></i>${avatar(f, 'small')}
+      <span class="fname"><b>${esc(f.name)}</b><small>${label} · vu ${ago(f.at)}</small></span>
+      <button type="button" class="inviteBtn" data-seen="${esc(f.pid)}" ${st === 'off' ? 'disabled' : ''}>Réinviter</button>
+      <button type="button" class="iconBtn rmFriend" data-rmseen="${esc(f.pid)}" aria-label="Retirer ${esc(f.name)} de la liste" title="Retirer">✕</button></div>`;
+  }).join('');
+}
+function refreshSeen() {
+  renderSeen();
+  if (!ready || !isPremium || !seen.length) return;
+  socket.emit('seen-status', seen.map((f) => f.pid), (res) => { seenStatus = res || {}; renderSeen(); });
+}
+setInterval(() => { if (state === 'home') refreshSeen(); }, 10000);
+renderSeen();
+$('seenList').addEventListener('click', (e) => {
+  if (e.target.closest('#seenUnlock')) return $('premiumBtn').click();
+  const rm = e.target.closest('[data-rmseen]');
+  if (rm) { seen = seen.filter((x) => x.pid !== rm.dataset.rmseen); store.set('vybe-seen', seen); return renderSeen(); }
+  const b = e.target.closest('[data-seen]'); if (!b) return;
+  const f = seen.find((x) => x.pid === b.dataset.seen); if (!f) return;
+  if (!profile.name || !$('adult').checked) { $('homeErr').textContent = 'Choisis un pseudo et coche la case 18 ans d’abord.'; return; }
+  store.set('vybe-adult', true);
+  const send = () => socket.emit('reinvite', { pid: f.pid }, (res) => {
+    if (!res || res.error) { $('seenMsg').textContent = res ? res.error : 'Erreur.'; return; }
+    pendingInvite = f.pid;
+    $('seenMsg').textContent = `Invitation envoyée à ${f.name}… dès qu’il accepte, vous serez ensemble.`;
+    setTimeout(() => { if (pendingInvite === f.pid && state === 'home') { pendingInvite = null; $('seenMsg').textContent = `${f.name} n’a pas répondu.`; } }, 60000);
+  });
+  ready ? send() : hello(send);
+});
+socket.on('invite-declined', ({ name }) => { pendingInvite = null; $('seenMsg').textContent = `${name} a refusé ton invitation.`; $('friendMsg').textContent = `${name} a refusé ton invitation.`; if (state !== 'home') showBanner(`${name} a refusé ton invitation.`, 3500); });
 let inviteFrom = null, inviteTimer = null;
 socket.on('invite', (f) => {
   inviteFrom = f.pid;
@@ -892,6 +946,7 @@ function setPremium(on, st) {
   $('premiumBtn').innerHTML = isPremium ? '✦ Premium' : '✦ Passer Premium';
   renderColors(); renderPremium(); renderReactBar(); renderPhoto();
   if (!isPremium) hideRematch();
+  if (typeof refreshSeen === 'function' && $('seenBox')) try { refreshSeen(); } catch {}
 }
 // Premium : bouton « Revoir » après avoir quitté quelqu'un
 let rematchTimer = null;

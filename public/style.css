@@ -478,3 +478,7 @@ body.isPremium .premiumBtn{background:var(--panel);color:#e8b84a;border:1px soli
 .photoPick.pfOn .camBadge{display:none}
 .round.ask{border-color:#f5c542;color:#f5c542;animation:micAsk 1.2s ease-in-out infinite}
 @keyframes micAsk{0%,100%{box-shadow:0 0 0 0 rgba(245,197,66,.5)}50%{box-shadow:0 0 0 7px rgba(245,197,66,0)}}
+.seen .seenStar{color:#f5c542}
+.seen.locked .friendList{position:relative}
+.friend.blur{filter:blur(5px);opacity:.7;pointer-events:none;user-select:none}
+.seenUnlock{margin-top:2px;min-height:42px;border-radius:12px;font-weight:700;background:linear-gradient(135deg,#f5c542,#e0a01f);color:#231a02}
