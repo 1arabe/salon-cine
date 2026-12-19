@@ -406,6 +406,7 @@ const invites = new Map();  // socket.id invité -> { from: socket.id, at }
 const publicUser = (u) => ({ pid: u.pid, name: u.name, color: u.color, tags: u.tags, photo: u.photo, premium: !!u.premium, frame: u.frame });
 // Photo de profil : petite image JPEG/WebP en base64 (redimensionnée par le navigateur), rien d'autre
 const PHOTO = /^data:image\/(jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+const CHAT_IMG = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const cleanPhoto = (p) => (typeof p === 'string' && p.length < (p.startsWith('data:image/gif') ? 560000 : 60000) && PHOTO.test(p) ? p : null); // GIF animé : ~400 Ko max
 const partnerOf = (u) => (u && u.partner ? users.get(u.partner) : null);
 const isBanned = (cid) => { const t = bans.get(cid); if (!t) return false; if (Date.now() > t) { bans.delete(cid); return false; } return true; };
@@ -589,6 +590,17 @@ io.on('connection', (s) => {
     lastChat = Date.now();
     const g = gifSeen.get(url);
     const msg = { gif: { url, w: g.w, h: g.h }, ts: Date.now() };
+    s.emit('chat', { ...msg, mine: true });
+    toPartner('chat', { ...msg, mine: false });
+  });
+  let lastImg = 0;
+  s.on('img', (d) => { // images dans la discussion : réservé aux Premium
+    if (!u || !u.partner || !u.premium || !d || typeof d.src !== 'string') return;
+    if (d.src.length > 600000 || !CHAT_IMG.test(d.src)) return;
+    if (Date.now() - lastImg < 3000) return s.emit('img-slow');
+    lastImg = Date.now(); lastChat = lastImg;
+    const w = Math.min(2048, Math.max(1, d.w | 0)), h = Math.min(2048, Math.max(1, d.h | 0));
+    const msg = { img: { src: d.src, w, h }, ts: Date.now() };
     s.emit('chat', { ...msg, mine: true });
     toPartner('chat', { ...msg, mine: false });
   });
