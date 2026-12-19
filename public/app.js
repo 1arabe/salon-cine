@@ -1,5 +1,6 @@
 // vybe — regarde YouTube avec un inconnu, au hasard.
 {
+const FRIEND_REQUESTS = false; // demandes d'amis désactivées (mettre true pour les remettre)
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
@@ -368,7 +369,7 @@ function renderPartner(voiceOn) {
   $('partner').innerHTML = `
     ${avatar(partner)}
     <div class="pinfo"><b>${esc(partner.name)}</b><span>${voiceOn ? '🎙 micro activé' : 'en ligne'}</span></div>
-    ${isFriend(partner.pid) ? '<span class="friendTag">Ami ✓</span>' : `<button type="button" class="addFriend" id="addFriend" ${friendReqSent ? 'disabled' : ''}>${friendReqSent ? 'Demande envoyée' : '+ Ajouter en ami'}</button>`}`;
+    ${isFriend(partner.pid) ? '<span class="friendTag">Ami ✓</span>' : !FRIEND_REQUESTS ? '' : `<button type="button" class="addFriend" id="addFriend" ${friendReqSent ? 'disabled' : ''}>${friendReqSent ? 'Demande envoyée' : '+ Ajouter en ami'}</button>`}`;
 }
 
 // ---------- Amis ----------
