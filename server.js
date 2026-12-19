@@ -691,11 +691,14 @@ io.on('connection', (s) => {
     u.voice = !!on;
     const p = partnerOf(u);
     toPartner('partner-voice', u.voice);
-    if (u.voice && p && p.voice) io.to(u.id).emit('voice-call'); // le dernier arrivé appelle
+    if (!p) return;
+    // on refait la connexion audio dès qu'au moins un des deux parle : l'autre l'entend même sans son micro
+    io.to(u.id).emit('voice-reset'); io.to(p.id).emit('voice-reset');
+    if (u.voice) io.to(u.id).emit('voice-call'); else if (p.voice) io.to(p.id).emit('voice-call');
   });
   s.on('signal', (data) => {
     const p = partnerOf(u);
-    if (!p || !u.voice || !p.voice) return;
+    if (!p || (!u.voice && !p.voice)) return;
     io.to(p.id).emit('signal', data);
   });
 
