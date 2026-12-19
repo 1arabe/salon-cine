@@ -440,6 +440,7 @@ function joinRoom(v, r, friends) {
   r.startedAt = Date.now();
   for (const [x, y] of [[v, other], [other, v]]) {
     x.partner = y.id; x.voice = false; x.friendReqFrom = null;
+    x.micOk = !!friends; x.micPending = false; x.micAskAt = 0; x.micNoAt = 0; // micro : il faut l'accord de l'autre (sauf entre amis)
     io.to(x.id).emit('matched', { partner: publicUser(y), role: r.host === x.id ? 'host' : r.host ? 'visitor' : 'friend', friends: !!friends, room: roomState(r), now: Date.now() });
   }
 }
@@ -475,9 +476,9 @@ function leaveRoom(u, reason, notify = true) {
   if (!r) return;
   const o = partnerOf(u);
   r.members = r.members.filter((x) => x !== u.id);
-  u.room = null; u.partner = null; u.voice = false;
+  u.room = null; u.partner = null; u.voice = false; u.micOk = false; u.micPending = false;
   if (o) {
-    o.partner = null; o.voice = false;
+    o.partner = null; o.voice = false; o.micOk = false; o.micPending = false;
     o.last = u.cid; u.last = o.cid; // pas de re-rencontre immédiate
     // Premium : on retient la dernière personne pour pouvoir la revoir
     u.prev = { cid: o.cid, name: o.name, at: Date.now() };
@@ -651,8 +652,26 @@ io.on('connection', (s) => {
   });
 
   // ---------- Vocal 1 contre 1 ----------
+  // Demande pour activer son micro : l'autre accepte ou refuse
+  s.on('mic-request', () => {
+    if (!u || !u.partner) return;
+    if (u.micOk) return s.emit('mic-answer', { ok: true, name: partnerOf(u)?.name || '' });
+    const now = Date.now();
+    if (u.micPending && now - u.micAskAt < 30000) return s.emit('mic-cancel', 'Ta demande est déjà envoyée, attends sa réponse.');
+    if (now - u.micNoAt < 20000) return s.emit('mic-cancel', 'Ta demande vient d’être refusée : attends un peu avant de redemander.');
+    u.micPending = true; u.micAskAt = now;
+    toPartner('mic-request', { name: u.name });
+  });
+  s.on('mic-answer', (ok) => {
+    const p = partnerOf(u);
+    if (!p || !p.micPending) return;
+    p.micPending = false;
+    if (ok) p.micOk = true; else p.micNoAt = Date.now();
+    io.to(p.id).emit('mic-answer', { ok: !!ok, name: u.name });
+  });
   s.on('voice', (on) => {
     if (!u || !u.partner) return;
+    if (on && !u.micOk) return s.emit('mic-locked');
     u.voice = !!on;
     const p = partnerOf(u);
     toPartner('partner-voice', u.voice);
