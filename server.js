@@ -412,13 +412,6 @@ const isBanned = (cid) => { const t = bans.get(cid); if (!t) return false; if (D
 
 function unqueue(id) { const i = waiting.indexOf(id); if (i >= 0) waiting.splice(i, 1); }
 
-// Ambiances de salon : on met ensemble les gens qui veulent regarder le même genre de vidéos
-const THEMES = ['musique', 'gaming', 'drole', 'films', 'anime', 'docu', 'sport'];
-const THEME_WAIT = 20000; // après 20 s sans salon de la même ambiance, on élargit à tous les salons
-const cleanTheme = (t) => (THEMES.includes(t) ? t : null);
-const relaxed = (v) => Date.now() - (v.searchingSince || 0) > THEME_WAIT;
-const themeOk = (v, r) => !v.theme || !r.theme || v.theme === r.theme || relaxed(v);
-const sameTheme = (v, r) => !!v.theme && v.theme === r.theme;
 function canMatch(a, b) {
   return a.id !== b.id && a.cid !== b.cid && !a.blocked.has(b.cid) && !b.blocked.has(a.cid) && a.last !== b.cid && b.last !== a.cid;
 }
@@ -426,9 +419,9 @@ function canMatch(a, b) {
 // ---------- Salons ----------
 const roomOf = (u) => (u && u.room ? rooms.get(u.room) : null);
 const emitRoom = (r, ev, data) => { for (const x of r.members) io.to(x).emit(ev, data); };
-const roomState = (r) => ({ video: r.video, playback: r.playback, queue: r.queue, hosted: !!r.host, theme: r.theme || null });
+const roomState = (r) => ({ video: r.video, playback: r.playback, queue: r.queue, hosted: !!r.host });
 function newRoom(host) {
-  const r = { id: 'r' + ++roomSeq, host: host ? host.id : null, theme: host ? host.theme || null : null, members: [], video: null, ended: false, queue: [], qSeq: 0, playback: { playing: false, t: 0, at: Date.now() }, startedAt: Date.now() };
+  const r = { id: 'r' + ++roomSeq, host: host ? host.id : null, members: [], video: null, ended: false, queue: [], qSeq: 0, playback: { playing: false, t: 0, at: Date.now() }, startedAt: Date.now() };
   rooms.set(r.id, r);
   return r;
 }
@@ -455,24 +448,17 @@ function joinRoom(v, r, friends) {
 const isOpen = (r) => !!r.host && r.members.length === 1;
 // Un visiteur tombe au hasard sur un salon libre
 function tryMatch(v) {
-  const open = [...rooms.values()].filter((r) => isOpen(r) && canMatch(v, users.get(r.host)) && themeOk(v, r));
+  const open = [...rooms.values()].filter((r) => isOpen(r) && canMatch(v, users.get(r.host)));
   if (!open.length) return false;
-  const same = open.filter((r) => sameTheme(v, r)); // même ambiance d'abord
-  const pool = same.length ? same : open;
-  joinRoom(v, pool[Math.floor(Math.random() * pool.length)], false);
+  joinRoom(v, open[Math.floor(Math.random() * open.length)], false);
   return true;
 }
 // Un salon se libère : on y envoie un visiteur qui attend
 function fillRoom(r) {
   if (!rooms.has(r.id) || !isOpen(r)) return;
   const h = users.get(r.host);
-  const ok = (id) => { const v = users.get(id); return v && canMatch(v, h) && themeOk(v, r); };
-  const same = (id) => sameTheme(users.get(id), r);
-  const prem = (id) => users.get(id).premium;
-  // ordre : Premium de la même ambiance, même ambiance, Premium, puis tout le monde
-  let i = waiting.findIndex((id) => ok(id) && same(id) && prem(id));
-  if (i < 0) i = waiting.findIndex((id) => ok(id) && same(id));
-  if (i < 0) i = waiting.findIndex((id) => ok(id) && prem(id)); // les Premium passent en premier
+  const ok = (id) => { const v = users.get(id); return v && canMatch(v, h); };
+  let i = waiting.findIndex((id) => ok(id) && users.get(id).premium); // les Premium passent en premier
   if (i < 0) i = waiting.findIndex(ok);
   if (i < 0) return;
   const v = users.get(waiting.splice(i, 1)[0]);
@@ -562,8 +548,8 @@ io.on('connection', (s) => {
 
   s.on('time', (...a) => { const cb = a[a.length - 1]; if (typeof cb === 'function') cb(Date.now()); });
 
-  s.on('search', (th) => { if (u) { u.theme = cleanTheme(th); search(u); } });
-  s.on('host-open', (th) => { if (u) { u.theme = cleanTheme(th); openRoom(u); } });
+  s.on('search', () => { if (u) search(u); });
+  s.on('host-open', () => { if (u) openRoom(u); });
   // Hôte : renvoie le visiteur actuel. Visiteur : passe à un autre salon.
   s.on('next', () => {
     if (!u || Date.now() - lastNext < 1200) return;
