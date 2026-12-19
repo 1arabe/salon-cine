@@ -311,6 +311,7 @@ socket.on('matched', ({ partner: p, role: r, friends, room, now: srv }) => {
   const keepRoom = r === 'host' && state === 'hosting'; // l'hôte garde sa vidéo et sa file
   if (keepRoom) { friendReqSent = false; disarmNext(); voiceOff(true); }
   else if (state !== 'searching') leaveMatchUi();
+  micReset(!!friends);
   role = r === 'host' ? 'host' : 'visitor';
   partnerIsHost = r === 'visitor'; // je suis chez quelqu'un : l'autre est l'hôte
   state = 'matched'; partner = p;
@@ -344,6 +345,7 @@ socket.on('partner-left', (d) => {
 });
 function leaveMatchUi() {
   partnerIsHost = false;
+  micReset(false);
   friendReqSent = false;
   exitFs();
   disarmNext();
@@ -803,7 +805,7 @@ socket.on('signal', async (d) => {
 socket.on('partner-voice', (on) => {
   partnerVoice = on;
   renderPartner(on);
-  sys(on ? `${partner ? partner.name : 'L’autre'} a activé son micro${localStream ? '.' : ' : active le tien pour parler.'}` : `${partner ? partner.name : 'L’autre'} a coupé son micro.`);
+  sys(on ? `${partner ? partner.name : 'L’autre'} a activé son micro${localStream ? '.' : micAllowed ? ' : active le tien pour parler.' : ' : appuie sur ton micro pour lui demander de parler aussi.'}` : `${partner ? partner.name : 'L’autre'} a coupé son micro.`);
   if (!on && pc) { try { pc.close(); } catch {} pc = null; pending = []; }
 });
 async function voiceOn() {
@@ -823,7 +825,41 @@ function voiceOff(silent) {
   remoteAudio.srcObject = null;
   $('micBtn').classList.remove('on'); $('micBtn').title = 'Activer mon micro';
 }
-$('micBtn').addEventListener('click', () => (localStream ? voiceOff() : voiceOn()));
+// Micro sur demande : il faut que l'autre accepte (sauf entre amis)
+let micAllowed = false, micPending = false, micNoAt = 0;
+function micReset(allowed) { micAllowed = !!allowed; micPending = false; micNoAt = 0; $('micBtn').classList.remove('ask'); $('micBtn').title = 'Activer mon micro'; }
+$('micBtn').addEventListener('click', () => {
+  remoteAudio.play().catch(() => {}); // débloque le son sur iPhone pendant le clic
+  if (localStream) return voiceOff();
+  if (state !== 'matched') return;
+  if (micAllowed) return voiceOn();
+  if (micPending) return showBanner('Demande envoyée : attends sa réponse.', 2500);
+  if (Date.now() - micNoAt < 20000) return showBanner('Ta demande vient d’être refusée : attends un peu avant de redemander.', 3000);
+  micPending = true; $('micBtn').classList.add('ask'); $('micBtn').title = 'Demande envoyée…';
+  socket.emit('mic-request');
+  sys(`Demande envoyée à ${partner ? partner.name : 'l’autre'} pour activer ton micro…`);
+});
+socket.on('mic-request', ({ name }) => {
+  if (state !== 'matched') return;
+  const d = document.createElement('div'); d.className = 'sys friendAsk micAsk';
+  d.innerHTML = `<span>🎙️ ${esc(name)} veut activer son micro</span><div class="row"><button type="button" data-a="1">Accepter</button><button type="button" class="ghost" data-a="0">Refuser</button></div>`;
+  d.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    remoteAudio.play().catch(() => {});
+    socket.emit('mic-answer', b.dataset.a === '1'); d.querySelector('.row').remove();
+    d.querySelector('span').textContent = b.dataset.a === '1' ? `Tu as accepté : ${name} peut parler au micro.` : `Tu as refusé le micro de ${name}.`;
+  });
+  $('chat').append(d); $('chat').scrollTop = $('chat').scrollHeight;
+  fsShow(`${name} veut activer son micro (réponds dans le chat)`, 'sys');
+});
+socket.on('mic-answer', ({ ok, name }) => {
+  micPending = false; $('micBtn').classList.remove('ask'); $('micBtn').title = 'Activer mon micro';
+  if (state !== 'matched') return;
+  if (ok) { micAllowed = true; sys(`${name} a accepté : ton micro s’active.`); voiceOn(); }
+  else { micNoAt = Date.now(); sys(`${name} a refusé que tu actives ton micro.`); }
+});
+socket.on('mic-cancel', (m) => { micPending = false; $('micBtn').classList.remove('ask'); $('micBtn').title = 'Activer mon micro'; showBanner(m, 3000); });
+socket.on('mic-locked', () => { voiceOff(true); micReset(false); showBanner('Demande d’abord à l’autre personne pour activer ton micro.', 3000); });
 
 // ---------- Signaler / bloquer ----------
 $('reasons').innerHTML = REASONS.map((r, i) => `<label class="reason"><input type="radio" name="reason" value="${r}" ${i === 0 ? 'checked' : ''}> ${r}</label>`).join('');

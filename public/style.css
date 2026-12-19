@@ -476,3 +476,5 @@ body.isPremium .premiumBtn{background:var(--panel);color:#e8b84a;border:1px soli
 .photoPick.pfOn #photoPh,.photoPick.pfOn #photoImg{position:absolute;left:50%;top:50%;width:113.6%;height:113.6%;transform:translate(-50%,-50%);border-radius:0;-webkit-mask:var(--m) center/125% 125% no-repeat;mask:var(--m) center/125% 125% no-repeat;z-index:1}
 .photoPick.pfOn #photoPh{background:var(--ppc)}
 .photoPick.pfOn .camBadge{display:none}
+.round.ask{border-color:#f5c542;color:#f5c542;animation:micAsk 1.2s ease-in-out infinite}
+@keyframes micAsk{0%,100%{box-shadow:0 0 0 0 rgba(245,197,66,.5)}50%{box-shadow:0 0 0 7px rgba(245,197,66,0)}}
